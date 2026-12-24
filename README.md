@@ -39,8 +39,8 @@ python -m unittest discover -s tests -t .    # 跑单元测试
 ## 里程碑
 
 - [x] D1 建库脚本 + rules.md + 30 题数据题 + 5 题越界题
-- [ ] D2 标准 SQL 校验 + 工具与护栏
-- [ ] D3 schema 工具 + BM25 规则检索 + 单元测试
+- [x] D2 SQL 护栏与工具层（18 个单测通过，tag v0.2.0）
+- [ ] D3 BM25 规则检索 + 单元测试
 - [ ] D4 LLM 客户端 + Agent 循环（FakeLLM 测试）
 - [ ] D5 Trace + CLI
 - [ ] D6-7 验证循环、请求护栏、HITL 导出
