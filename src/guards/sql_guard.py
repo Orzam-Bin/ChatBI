@@ -107,12 +107,20 @@ def execute_sql(
         lower = msg.lower()
         if "interrupted" in lower:
             msg = f"查询超时（>{timeout_s}s）"
-        elif "not authorized" in lower or "authorization denied" in lower:
+        elif (
+            "not authorized" in lower
+            or "authorization denied" in lower
+            or "prohibited" in lower
+        ):
             msg = denied[-1] if denied else "查询被护栏拒绝"
         elif "one statement at a time" in lower:
             msg = "只允许单条 SQL"
         return {"ok": False, "error": msg}
     except sqlite3.DatabaseError as exc:
-        return {"ok": False, "error": str(exc)}
+        msg = str(exc)
+        lower = msg.lower()
+        if "prohibited" in lower or "not authorized" in lower or "authorization denied" in lower:
+            msg = denied[-1] if denied else "查询被护栏拒绝"
+        return {"ok": False, "error": msg}
     finally:
         conn.close()
