@@ -21,6 +21,14 @@ chatbi-agent/
 └── README.md
 ```
 
+## 常用命令
+
+```bash
+python scripts/init_db.py                    # 重建示例库
+python scripts/check_gold.py                 # 校验 30 道标准 SQL
+python -m unittest discover -s tests -t .    # 跑单元测试
+```
+
 ## 边界
 
 - 只读查询，不修改数据
