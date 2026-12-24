@@ -12,6 +12,7 @@ class Step:
     ok: bool
     summary: str
     error: str | None = None
+    elapsed_ms: float = 0.0
     prompt_tokens: int = 0
     completion_tokens: int = 0
 

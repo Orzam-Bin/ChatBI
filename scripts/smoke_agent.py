@@ -20,6 +20,7 @@ def main() -> None:
     print("status:", result.status)
     print("answer:", result.answer)
     print("sqls:", result.sqls)
+    print("trace:", result.trace_path)
     for step in result.steps:
         print(f"step {step.step}: {step.tool} ok={step.ok} summary={step.summary} error={step.error}")
 

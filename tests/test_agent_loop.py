@@ -1,5 +1,7 @@
 import json
+import tempfile
 import unittest
+from pathlib import Path
 
 from src.agent.loop import Agent
 from src.llm import FakeLLM
@@ -22,6 +24,14 @@ def final_message(text: str) -> dict:
 
 
 class AgentLoopTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.trace_dir = Path(self._tmp.name)
+
+    def make_agent(self, llm: FakeLLM, max_steps: int) -> Agent:
+        return Agent(llm, max_steps=max_steps, trace_dir=self.trace_dir)
+
     def test_success_flow(self):
         llm = FakeLLM(
             [
@@ -30,7 +40,7 @@ class AgentLoopTest(unittest.TestCase):
                 final_message("共有 8 个区域。"),
             ]
         )
-        result = Agent(llm, max_steps=5).run("有多少个区域？")
+        result = self.make_agent(llm, 5).run("有多少个区域？")
         self.assertEqual(result.status, "success")
         self.assertEqual(result.answer, "共有 8 个区域。")
         self.assertEqual(len(result.steps), 2)
@@ -41,7 +51,7 @@ class AgentLoopTest(unittest.TestCase):
 
     def test_direct_answer_without_tools(self):
         llm = FakeLLM([final_message("无法处理该问题。")])
-        result = Agent(llm, max_steps=3).run("今天天气怎么样？")
+        result = self.make_agent(llm, 3).run("今天天气怎么样？")
         self.assertEqual(result.status, "success")
         self.assertEqual(result.steps, [])
         self.assertEqual(result.answer, "无法处理该问题。")
@@ -53,7 +63,7 @@ class AgentLoopTest(unittest.TestCase):
                 final_message("工具不可用。"),
             ]
         )
-        result = Agent(llm, max_steps=3).run("试试未知工具")
+        result = self.make_agent(llm, 3).run("试试未知工具")
         self.assertEqual(result.status, "success")
         self.assertFalse(result.steps[0].ok)
         self.assertEqual(result.steps[0].error, "unknown_tool")
@@ -70,7 +80,7 @@ class AgentLoopTest(unittest.TestCase):
                 final_message("参数有问题。"),
             ]
         )
-        result = Agent(llm, max_steps=3).run("测试坏参数")
+        result = self.make_agent(llm, 3).run("测试坏参数")
         self.assertEqual(result.status, "success")
         self.assertFalse(result.steps[0].ok)
         self.assertEqual(result.steps[0].error, "invalid_json")
@@ -82,7 +92,7 @@ class AgentLoopTest(unittest.TestCase):
                 tool_message([tool_call("c2", "list_tables", {})]),
             ]
         )
-        result = Agent(llm, max_steps=2).run("一直调工具")
+        result = self.make_agent(llm, 2).run("一直调工具")
         self.assertEqual(result.status, "max_steps")
         self.assertEqual(len(result.steps), 2)
         self.assertIn("最大步数", result.answer)
@@ -94,7 +104,7 @@ class AgentLoopTest(unittest.TestCase):
                 final_message("完成。"),
             ]
         )
-        Agent(llm, max_steps=3).run("有哪些表？")
+        self.make_agent(llm, 3).run("有哪些表？")
         second_call_messages = llm.calls[1]["messages"]
         self.assertEqual(second_call_messages[-1]["role"], "tool")
         self.assertEqual(second_call_messages[-1]["tool_call_id"], "c1")
