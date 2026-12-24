@@ -27,6 +27,8 @@ chatbi-agent/
 python scripts/init_db.py                    # 重建示例库
 python scripts/check_gold.py                 # 校验 30 道标准 SQL
 python -m unittest discover -s tests -t .    # 跑单元测试
+python -m src.cli                            # 交互模式
+python -m src.cli -q "2026年10月总净销售额是多少？"   # 只问一个问题
 ```
 
 ## 边界
