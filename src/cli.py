@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import argparse
+from typing import Callable
 
 from .agent.loop import Agent
 from .agent.state import AgentResult
 from .llm import DeepSeekLLM, LLMError
+from .tools.base import ToolResult
+from .tools.export_tool import export_result, find_last_sql_result
 
 
 def format_result(result: AgentResult) -> str:
@@ -27,6 +30,18 @@ def run_once(agent: Agent, question: str) -> str:
     return format_result(agent.run(question))
 
 
+def export_last(result: AgentResult, path: str, confirm_fn: Callable[[str], bool]) -> ToolResult:
+    content = find_last_sql_result(result.steps)
+    if not content:
+        return ToolResult(False, {}, "上一次回答没有可导出的查询结果", error="no_result")
+    return export_result(
+        content.get("columns") or [],
+        content.get("rows") or [],
+        path,
+        confirm_fn,
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="ChatBI Agent CLI")
     parser.add_argument("-q", "--question", help="只问一个问题后退出")
@@ -42,7 +57,8 @@ def main(argv: list[str] | None = None) -> int:
         print(run_once(agent, args.question))
         return 0
 
-    print("ChatBI Agent（输入 exit 退出）")
+    print("ChatBI Agent（输入 exit 退出，输入 export [路径] 导出上一次查询结果）")
+    last_result: AgentResult | None = None
     while True:
         try:
             question = input("你> ").strip()
@@ -53,8 +69,23 @@ def main(argv: list[str] | None = None) -> int:
             continue
         if question.lower() in {"exit", "quit", "退出"}:
             break
+        if question.lower().startswith("export"):
+            parts = question.split(maxsplit=1)
+            path = parts[1].strip() if len(parts) > 1 else "export.csv"
+            if last_result is None:
+                print("还没有查询结果可以导出。")
+            else:
+                res = export_last(
+                    last_result,
+                    path,
+                    lambda prompt: input(f"{prompt} [y/N] ").strip().lower() in {"y", "yes"},
+                )
+                print(res.summary if res.ok else f"导出失败：{res.error}")
+            print()
+            continue
         try:
-            print(run_once(agent, question))
+            last_result = agent.run(question)
+            print(format_result(last_result))
         except LLMError as exc:
             print(f"调用失败：{exc}")
         print()

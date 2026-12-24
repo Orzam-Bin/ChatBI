@@ -6,6 +6,8 @@ from pathlib import Path
 from typing import Any
 
 from ..config import TRACE_DIR
+from ..guards.intent_guard import check_request
+from ..guards.verifier import verify_answer
 from ..llm import LLM
 from ..tools.base import ToolResult
 from ..tools.registry import TOOL_SCHEMAS, dispatch_tool
@@ -24,21 +26,41 @@ class Agent:
         self,
         llm: LLM,
         max_steps: int = 8,
+        max_repair_rounds: int = 3,
         trace_dir: Path | str | None = None,
     ):
         self.llm = llm
         self.max_steps = max_steps
+        self.max_repair_rounds = max_repair_rounds
         self.trace_dir = trace_dir if trace_dir is not None else TRACE_DIR
 
     def run(self, question: str) -> AgentResult:
         trace = TraceLogger(self.trace_dir)
         trace.log("start", question=question)
+
+        decision = check_request(question)
+        if not decision.allowed:
+            trace.log("refused", reason=decision.reason, message=decision.message)
+            trace.log("finish", status="refused", steps=0)
+            return AgentResult(
+                answer=decision.message or "",
+                status="refused",
+                steps=[],
+                sqls=[],
+                trace_path=str(trace.path),
+            )
+
         messages: list[dict[str, Any]] = [
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": question},
         ]
         steps: list[Step] = []
         sqls: list[str] = []
+        repair_rounds = 0
+        call_counts: dict[tuple[str, str], int] = {}
+        error_counts: dict[str, int] = {}
+        best_answer = ""
+        best_sqls: list[str] = []
 
         for step_no in range(1, self.max_steps + 1):
             call_started = time.perf_counter()
@@ -73,33 +95,84 @@ class Agent:
             messages.append(assistant_msg)
 
             if not tool_calls:
-                trace.log("finish", status="success", steps=len(steps))
-                return AgentResult(
-                    answer=assistant_msg["content"],
-                    status="success",
-                    steps=steps,
-                    sqls=sqls,
-                    trace_path=str(trace.path),
+                answer = assistant_msg["content"]
+                verdict = verify_answer(question, answer, steps)
+                trace.log("verify", step=step_no, ok=verdict.ok, feedback=verdict.feedback)
+                has_success_sql = any(s.tool == "run_sql" and s.ok for s in steps)
+                if answer.strip() and has_success_sql:
+                    best_answer = answer
+                    best_sqls = list(sqls)
+                if verdict.ok:
+                    trace.log("finish", status="success", steps=len(steps), repair_rounds=repair_rounds)
+                    return AgentResult(
+                        answer=answer,
+                        status="success",
+                        steps=steps,
+                        sqls=sqls,
+                        trace_path=str(trace.path),
+                    )
+                if repair_rounds >= self.max_repair_rounds:
+                    trace.log("finish", status="max_repair", steps=len(steps), repair_rounds=repair_rounds)
+                    return AgentResult(
+                        answer=best_answer or answer,
+                        status="max_repair",
+                        steps=steps,
+                        sqls=best_sqls or sqls,
+                        trace_path=str(trace.path),
+                    )
+                repair_rounds += 1
+                trace.log("repair", step=step_no, round=repair_rounds, feedback=verdict.feedback)
+                messages.append(
+                    {
+                        "role": "user",
+                        "content": (
+                            f"上一次回答没有通过校验：{verdict.feedback}\n"
+                            "请根据工具结果修正回答，必要时重新调用工具。"
+                        ),
+                    }
                 )
+                continue
 
             for call in tool_calls:
                 function = call.get("function") or {}
                 name = function.get("name", "")
                 raw_args = function.get("arguments", "{}")
+                parse_error = False
                 try:
                     args = json.loads(raw_args) if isinstance(raw_args, str) else raw_args
                     if not isinstance(args, dict):
                         raise TypeError("arguments must be an object")
                 except (json.JSONDecodeError, TypeError):
                     args = {}
+                    parse_error = True
+
+                if not parse_error:
+                    if name == "run_sql" and isinstance(args.get("sql"), str):
+                        signature = (name, " ".join(args["sql"].split()).lower())
+                    else:
+                        signature = (name, json.dumps(args, sort_keys=True, ensure_ascii=False))
+                    count = call_counts.get(signature, 0) + 1
+                    call_counts[signature] = count
+                    if name == "run_sql" and count > 1:
+                        trace.log("no_progress", step=step_no, tool=name, args=args, reason="duplicate_sql")
+                        trace.log("finish", status="no_progress", steps=len(steps), repair_rounds=repair_rounds)
+                        return AgentResult(
+                            answer=best_answer or "检测到重复 SQL，已停止。",
+                            status="no_progress",
+                            steps=steps,
+                            sqls=best_sqls or sqls,
+                            trace_path=str(trace.path),
+                        )
+
+                tool_started = time.perf_counter()
+                if parse_error:
                     result = ToolResult(False, {}, "工具参数不是合法 JSON", error="invalid_json")
                 else:
                     result = dispatch_tool(name, args)
-
-                tool_started = time.perf_counter()
                 if name == "run_sql" and isinstance(args.get("sql"), str):
                     sqls.append(args["sql"])
                 elapsed_ms = _elapsed_ms(tool_started)
+                content = result.content if isinstance(result.content, dict) else {}
                 steps.append(
                     Step(
                         step=step_no,
@@ -111,9 +184,10 @@ class Agent:
                         elapsed_ms=elapsed_ms,
                         prompt_tokens=response.prompt_tokens,
                         completion_tokens=response.completion_tokens,
+                        content=content,
                     )
                 )
-                rows = result.content.get("row_count") if isinstance(result.content, dict) else None
+                rows = content.get("row_count")
                 trace.log(
                     "tool_call",
                     step=step_no,
@@ -125,6 +199,12 @@ class Agent:
                     rows=rows,
                     elapsed_ms=elapsed_ms,
                 )
+
+                err_count = 0
+                if result.error:
+                    err_count = error_counts.get(result.error, 0) + 1
+                    error_counts[result.error] = err_count
+
                 tool_content = json.dumps(
                     {"ok": result.ok, "content": result.content, "error": result.error},
                     ensure_ascii=False,
@@ -137,11 +217,29 @@ class Agent:
                     }
                 )
 
-        trace.log("finish", status="max_steps", steps=len(steps))
+                if result.error and err_count >= 2:
+                    trace.log(
+                        "no_progress",
+                        step=step_no,
+                        tool=name,
+                        args=args,
+                        reason="repeated_error",
+                        error=result.error,
+                    )
+                    trace.log("finish", status="no_progress", steps=len(steps), repair_rounds=repair_rounds)
+                    return AgentResult(
+                        answer=best_answer or "同一错误重复出现，已停止。",
+                        status="no_progress",
+                        steps=steps,
+                        sqls=best_sqls or sqls,
+                        trace_path=str(trace.path),
+                    )
+
+        trace.log("finish", status="max_steps", steps=len(steps), repair_rounds=repair_rounds)
         return AgentResult(
-            answer="已达到最大步数，未能完成分析。",
+            answer=best_answer or "已达到最大步数，未能完成分析。",
             status="max_steps",
             steps=steps,
-            sqls=sqls,
+            sqls=best_sqls or sqls,
             trace_path=str(trace.path),
         )

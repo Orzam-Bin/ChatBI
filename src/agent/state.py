@@ -15,6 +15,7 @@ class Step:
     elapsed_ms: float = 0.0
     prompt_tokens: int = 0
     completion_tokens: int = 0
+    content: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass
