@@ -1,0 +1,56 @@
+# ChatBI Agent
+
+业务数据问答 Agent：用中文问一个 SQLite 业务库，Agent 检索指标口径、生成 SQL、只读执行、校验结果后回答；支持多轮追问。
+
+## 技术栈
+
+- Python 3.14
+- SQLite
+- LLM：DeepSeek API（Function Calling）
+- 检索：BM25
+- 接口：FastAPI + SSE（后期）
+
+## 目录
+
+```
+chatbi-agent/
+├── data/        # 业务库、规则文档、评测题
+├── eval/        # 评测脚本与结果
+├── scripts/     # 建库、导入、评测辅助
+├── src/         # Agent、工具、护栏、Trace
+└── README.md
+```
+
+## 边界
+
+- 只读查询，不修改数据
+- 只查白名单表
+- 越界请求拒答
+- 导出需人工确认
+
+## 里程碑
+
+- [x] D1 建库脚本 + rules.md + 30 题数据题 + 5 题越界题
+- [ ] D2 标准 SQL 校验 + 工具与护栏
+- [ ] D3 schema 工具 + BM25 规则检索 + 单元测试
+- [ ] D4 LLM 客户端 + Agent 循环（FakeLLM 测试）
+- [ ] D5 Trace + CLI
+- [ ] D6-7 验证循环、请求护栏、HITL 导出
+- [ ] D8-9 评测脚本 + 基线与实验对比 + badcase
+- [ ] D10 最小界面（可选）+ README + 录屏
+
+## Git 规范
+
+- `main` 保持可运行，测试必须通过
+- 每个模块开短分支，命名 `<type>/<topic>`，如 `feat/sql-guard`、`feat/agent-loop`、`test/eval-baseline`、`fix/empty-result`
+- 提交信息用 Conventional Commits：`type(scope): 中文描述`
+  - type：`feat` / `fix` / `test` / `docs` / `refactor` / `chore`
+  - 例：`feat(guard): 拒绝非白名单表的查询`
+  - 一行不超过 72 字符，正文写“为什么”
+- 一个逻辑变更一个 commit，代码和测试一起提交
+- 功能分支测试通过后合并回 `main`，用 `--no-ff` 保留合并记录，合并后删分支
+- 里程碑打 tag：`v0.1.0`（D1）、`v0.2.0`（D2）……
+- 不提交：`.env`、`data/*.db`、`__pycache__`（已写入 `.gitignore`）
+- 暂不上传 GitHub，本地仓库即可
+
+详细设计见 Obsidian：`02-项目/实习/面试/项目/ChatBI Agent-详细设计.md`
