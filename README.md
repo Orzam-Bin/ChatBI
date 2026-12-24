@@ -44,8 +44,7 @@ python -m src.cli -q "2026年10月总净销售额是多少？"   # 只问一个�
 - [x] D2 SQL 护栏与工具层（18 个单测通过，tag v0.2.0）
 - [x] D3 BM25 规则检索（29 个单测通过，tag v0.3.0）
 - [x] D4 LLM 客户端 + Agent 循环（45 个单测通过，tag v0.4.0）
-- [ ] D5 Trace + CLI
-- [ ] D5 Trace + CLI
+- [x] D5 Trace + CLI（49 个单测通过，tag v0.5.0）
 - [ ] D6-7 验证循环、请求护栏、HITL 导出
 - [ ] D8-9 评测脚本 + 基线与实验对比 + badcase
 - [ ] D10 最小界面（可选）+ README + 录屏
