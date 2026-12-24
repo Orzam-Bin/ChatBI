@@ -47,7 +47,7 @@ class AgentTraceTest(unittest.TestCase):
                     {"message": {"role": "assistant", "content": "有 5 张表。"}},
                 ]
             )
-            result = Agent(llm, max_steps=3, trace_dir=tmp).run("有哪些表？")
+            result = Agent(llm, max_steps=3, trace_dir=tmp).run("你能做什么？")
             self.assertEqual(result.status, "success")
             self.assertIsNotNone(result.trace_path)
             records = [
@@ -55,7 +55,10 @@ class AgentTraceTest(unittest.TestCase):
                 for line in Path(result.trace_path).read_text(encoding="utf-8").splitlines()
             ]
             events = [r["event"] for r in records]
-            self.assertEqual(events, ["start", "llm_call", "tool_call", "llm_call", "finish"])
+            self.assertEqual(
+                events,
+                ["start", "llm_call", "tool_call", "llm_call", "verify", "finish"],
+            )
             tool_event = next(r for r in records if r["event"] == "tool_call")
             self.assertEqual(tool_event["tool"], "list_tables")
             self.assertTrue(tool_event["ok"])
