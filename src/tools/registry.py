@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from ..config import RULES_TOP_K
 from .base import ToolResult
 from .rules_tool import search_rules
 from .schema_tools import describe_table, list_tables
@@ -43,8 +44,8 @@ TOOL_SCHEMAS: list[dict[str, Any]] = [
                     "query": {"type": "string", "description": "要查的口径或业务规则"},
                     "top_k": {
                         "type": "integer",
-                        "description": "返回几条规则，默认 3",
-                        "default": 3,
+                        "description": f"返回几条规则，默认 {RULES_TOP_K}",
+                        "default": RULES_TOP_K,
                     },
                 },
                 "required": ["query"],
@@ -92,9 +93,9 @@ def dispatch_tool(name: str, arguments: dict[str, Any] | str | None = None) -> T
         query = args.get("query")
         if not isinstance(query, str) or not query.strip():
             return ToolResult(False, {}, "缺少参数 query", error="missing_argument")
-        top_k = args.get("top_k", 3)
+        top_k = args.get("top_k", RULES_TOP_K)
         if not isinstance(top_k, int) or top_k <= 0:
-            top_k = 3
+            top_k = RULES_TOP_K
         return search_rules(query, top_k=top_k)
     if name == "run_sql":
         sql = args.get("sql")
