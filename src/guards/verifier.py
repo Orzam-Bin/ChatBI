@@ -12,6 +12,7 @@ _DATA_QUESTION_HINT = re.compile(
 )
 _RATIO_QUESTION = re.compile(r"(占比|份额|百分比|比例|增长率|增长了多少)")
 _PERCENT_NUMBER = re.compile(r"(-?\d+(?:\.\d+)?)\s*%")
+_CODE_BLOCK = re.compile(r"```.*?```", re.DOTALL)
 
 
 @dataclass
@@ -62,15 +63,19 @@ def _row_number_values(rows: list[list[Any]]) -> list[float]:
     return values
 
 
-def _percent_claim_supported(answer: str, rows: list[list[Any]]) -> bool:
-    """回答里出现的每个百分数，都应该能在 run_sql 结果里找到对应值（按绝对值比较，忽略正负号）。"""
-    percents = [float(m) for m in _PERCENT_NUMBER.findall(answer or "")]
-    if not percents:
-        return True
+def _unsupported_percents(answer: str, rows: list[list[Any]]) -> list[float]:
+    """回答正文里出现的百分数，凡是在 run_sql 结果里找不到对应值的就返回。
+
+    只扫正文，不扫 ``` 代码块（SQL 里的 `%` 不算）。按绝对值比较，兼容「下降 20.87%」对 -20.87。
+    """
+    prose = _CODE_BLOCK.sub(" ", answer or "")
+    percents = [float(m) for m in _PERCENT_NUMBER.findall(prose)]
     values = _row_number_values(rows)
-    return all(
-        any(abs(abs(percent) - abs(value)) <= 0.05 for value in values) for percent in percents
-    )
+    return [
+        percent
+        for percent in percents
+        if not any(abs(abs(percent) - abs(value)) <= 0.05 for value in values)
+    ]
 
 
 def verify_answer(question: str, answer: str, steps: list["Step"]) -> VerifyResult:
@@ -96,10 +101,15 @@ def verify_answer(question: str, answer: str, steps: list["Step"]) -> VerifyResu
                     False,
                     "回答中没有出现 run_sql 返回结果里的数字或内容，请核对回答是否基于查询结果。",
                 )
-            if _RATIO_QUESTION.search(question) and not _percent_claim_supported(answer, rows):
+            unsupported = (
+                _unsupported_percents(answer, rows) if _RATIO_QUESTION.search(question) else []
+            )
+            if unsupported:
+                shown = "、".join(f"{percent:g}%" for percent in unsupported[:5])
                 return VerifyResult(
                     False,
-                    "回答中的百分比在 run_sql 结果里找不到对应值：占比、增长率等比率指标"
-                    "必须由 SQL 计算并作为结果列返回，不能只查原始数值后在文字中口算。",
+                    f"回答里的百分比（{shown}）在 run_sql 结果里找不到对应值：占比、增长率等"
+                    "比率指标必须由 SQL 计算并作为结果列返回。请直接引用 run_sql 结果里的数字，"
+                    "或者把这个百分比从回答里删掉；不要重新执行同一条 SQL。",
                 )
     return VerifyResult(True)
