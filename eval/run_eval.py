@@ -216,7 +216,7 @@ def extract_sql_from_text(text: str | None) -> str | None:
 
 
 def retrieve_rules_text(question: str) -> str:
-    res = search_rules(question, top_k=3)
+    res = search_rules(question)
     if not res.ok or not res.content.get("results"):
         return ""
     return "\n\n".join(f"【{r['title']}】\n{r['text']}" for r in res.content["results"])
@@ -309,9 +309,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--limit", type=int, default=None, help="只跑前 N 道题（冒烟用）")
     parser.add_argument("--verbose", action="store_true")
     parser.add_argument("--questions", default=str(QUESTIONS_PATH))
+    parser.add_argument("--ids", default=None, help="只跑指定题号，逗号分隔，如 Q26,Q29,Q30")
     args = parser.parse_args(argv)
 
     questions = json.loads(Path(args.questions).read_text(encoding="utf-8"))
+    if args.ids:
+        wanted = {item.strip().upper() for item in args.ids.split(",") if item.strip()}
+        questions = [q for q in questions if q["id"].upper() in wanted]
     llm = DeepSeekLLM()
     if args.mode in {"agent", "both"}:
         agent = Agent(llm, max_steps=8)
