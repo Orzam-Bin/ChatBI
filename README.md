@@ -1,6 +1,6 @@
 # ChatBI Agent
 
-业务数据问答 Agent：用中文问一个 SQLite 业务库，Agent 检索指标口径、生成 SQL、只读执行、校验结果后回答；支持多轮追问。
+业务数据问答 Agent：用中文问一个 SQLite 业务库，Agent 检索指标口径、生成 SQL、只读执行、校验结果后回答。当前是单轮问答；多轮追问（UC2）为下一步。
 
 ## 技术栈
 
@@ -29,7 +29,13 @@ python scripts/check_gold.py                 # 校验 30 道标准 SQL
 python -m unittest discover -s tests -t .    # 跑单元测试
 python -m src.cli                            # 交互模式
 python -m src.cli -q "2026年10月总净销售额是多少？"   # 只问一个问题
+python eval/run_eval.py --mode both --verbose         # 全量评测（Agent + Baseline）
+python eval/run_eval.py --mode agent --ids Q26,Q29,Q30 --verbose   # 只重跑指定题
 ```
+
+## 评测
+
+最近一次结果见 `eval/RESULTS.md`：Agent 执行准确率 30/30 = 100%，越界拒答 5/5，单轮 Baseline 23/30 = 76.67%，88 个单元测试通过（单次运行，样本 30 题，详见结果文档）。
 
 ## 边界
 
@@ -47,7 +53,8 @@ python -m src.cli -q "2026年10月总净销售额是多少？"   # 只问一个�
 - [x] D5 Trace + CLI（49 个单测通过，tag v0.5.0）
 - [x] D6-7 验证循环、请求护栏、HITL 导出（69 个单测通过，tag v0.6.0）
 - [x] D8-9 评测脚本 + 基线与实验对比 + badcase（85 个单测通过，tag v0.7.0）
-- [ ] D10 最小界面（可选）+ README + 录屏
+- [x] D10 badcase 修复：占比/季度格式、增长率由 SQL 计算、回答校验补比率检查（88 个单测通过，tag v0.8.0）
+- [ ] D11 多轮追问 + 多次评测 + README/录屏 + 最小界面（可选）
 
 ## Git 规范
 

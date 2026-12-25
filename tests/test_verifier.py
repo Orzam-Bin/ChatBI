@@ -57,6 +57,40 @@ class VerifierTest(unittest.TestCase):
         res = verify_answer("有多少个区域？", "没有查到数据。", steps)
         self.assertTrue(res.ok)
 
+    def test_ratio_percent_must_come_from_sql(self):
+        steps = [make_step("run_sql", rows=[[100.0], [120.0]], columns=["net_sales"])]
+        res = verify_answer(
+            "2026年11月净销售额相比10月增长了多少百分比？",
+            "10月为 100.00，11月为 120.00，增长了 20%。",
+            steps,
+        )
+        self.assertFalse(res.ok)
+        self.assertIn("SQL", res.feedback)
+
+    def test_ratio_percent_from_sql_ok(self):
+        steps = [make_step("run_sql", rows=[[20.0]], columns=["growth_pct"])]
+        res = verify_answer(
+            "2026年11月净销售额相比10月增长了多少百分比？",
+            "增长率为 20.00%。",
+            steps,
+        )
+        self.assertTrue(res.ok)
+
+    def test_share_decimal_in_rows_matches_percent_answer(self):
+        steps = [
+            make_step(
+                "run_sql",
+                rows=[["数码", 0.6060, 123.45]],
+                columns=["category", "share", "net_sales"],
+            )
+        ]
+        res = verify_answer(
+            "2026年10月净销售额占比最高的前3个品类及其占比",
+            "占比最高的是数码，占比 60.60%。",
+            steps,
+        )
+        self.assertTrue(res.ok)
+
 
 if __name__ == "__main__":
     unittest.main()

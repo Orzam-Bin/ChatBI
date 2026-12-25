@@ -97,7 +97,13 @@ class Agent:
             if not tool_calls:
                 answer = assistant_msg["content"]
                 verdict = verify_answer(question, answer, steps)
-                trace.log("verify", step=step_no, ok=verdict.ok, feedback=verdict.feedback)
+                trace.log(
+                    "verify",
+                    step=step_no,
+                    ok=verdict.ok,
+                    feedback=verdict.feedback,
+                    answer=answer[:4000],
+                )
                 has_success_sql = any(s.tool == "run_sql" and s.ok for s in steps)
                 if answer.strip() and has_success_sql:
                     best_answer = answer
