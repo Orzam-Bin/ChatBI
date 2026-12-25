@@ -1,0 +1,37 @@
+[
+  {
+    "id": "M01",
+    "setup": "2026年10月各区域净销售额排名",
+    "question": "那排名第一的区域呢？看它2026年各月的净销售额",
+    "type": "followup",
+    "gold_sql": "WITH top_region AS (SELECT r.region_name AS region_name FROM orders o JOIN customers c ON o.customer_id = c.customer_id JOIN regions r ON c.region_id = r.region_id JOIN order_items oi ON o.order_id = oi.order_id WHERE o.status = 'completed' AND o.order_date BETWEEN '2026-10-01' AND '2026-10-31' GROUP BY r.region_name ORDER BY SUM(oi.quantity * oi.unit_price * (1 - oi.discount)) DESC, r.region_name ASC LIMIT 1) SELECT substr(o.order_date, 1, 7) AS month, ROUND(SUM(oi.quantity * oi.unit_price * (1 - oi.discount)), 2) AS net_sales FROM orders o JOIN customers c ON o.customer_id = c.customer_id JOIN regions r ON c.region_id = r.region_id JOIN order_items oi ON o.order_id = oi.order_id WHERE o.status = 'completed' AND o.order_date BETWEEN '2026-01-01' AND '2026-12-31' AND r.region_name = (SELECT region_name FROM top_region) GROUP BY substr(o.order_date, 1, 7) ORDER BY month ASC"
+  },
+  {
+    "id": "M02",
+    "setup": "2026年10月的总净销售额是多少？",
+    "question": "那和9月相比增长了多少百分比？",
+    "type": "followup",
+    "gold_sql": "WITH monthly AS (SELECT substr(o.order_date, 1, 7) AS month, SUM(oi.quantity * oi.unit_price * (1 - oi.discount)) AS net_sales FROM orders o JOIN order_items oi ON o.order_id = oi.order_id WHERE o.status = 'completed' AND o.order_date BETWEEN '2026-09-01' AND '2026-10-31' GROUP BY substr(o.order_date, 1, 7)) SELECT ROUND(((SELECT net_sales FROM monthly WHERE month = '2026-10') / (SELECT net_sales FROM monthly WHERE month = '2026-09') - 1) * 100, 2) AS growth_pct"
+  },
+  {
+    "id": "M03",
+    "setup": "2026年10月各品类的净销售额",
+    "question": "其中最高的品类2025年各月的销量是多少？",
+    "type": "followup",
+    "gold_sql": "WITH top_category AS (SELECT p.category AS category FROM orders o JOIN order_items oi ON o.order_id = oi.order_id JOIN products p ON oi.product_id = p.product_id WHERE o.status = 'completed' AND o.order_date BETWEEN '2026-10-01' AND '2026-10-31' GROUP BY p.category ORDER BY SUM(oi.quantity * oi.unit_price * (1 - oi.discount)) DESC, p.category ASC LIMIT 1) SELECT substr(o.order_date, 1, 7) AS month, SUM(oi.quantity) AS units_sold FROM orders o JOIN order_items oi ON o.order_id = oi.order_id JOIN products p ON oi.product_id = p.product_id WHERE o.status = 'completed' AND o.order_date BETWEEN '2025-01-01' AND '2025-12-31' AND p.category = (SELECT category FROM top_category) GROUP BY substr(o.order_date, 1, 7) ORDER BY month ASC"
+  },
+  {
+    "id": "M04",
+    "setup": "2026年10月净销售额最高的5个客户",
+    "question": "第一名的客户2026年各月的净销售额是多少？",
+    "type": "followup",
+    "gold_sql": "WITH top_customer AS (SELECT c.customer_id AS customer_id FROM orders o JOIN customers c ON o.customer_id = c.customer_id JOIN order_items oi ON o.order_id = oi.order_id WHERE o.status = 'completed' AND o.order_date BETWEEN '2026-10-01' AND '2026-10-31' GROUP BY c.customer_id, c.customer_name ORDER BY SUM(oi.quantity * oi.unit_price * (1 - oi.discount)) DESC, c.customer_name ASC LIMIT 1) SELECT substr(o.order_date, 1, 7) AS month, ROUND(SUM(oi.quantity * oi.unit_price * (1 - oi.discount)), 2) AS net_sales FROM orders o JOIN order_items oi ON o.order_id = oi.order_id WHERE o.status = 'completed' AND o.order_date BETWEEN '2026-01-01' AND '2026-12-31' AND o.customer_id = (SELECT customer_id FROM top_customer) GROUP BY substr(o.order_date, 1, 7) ORDER BY month ASC"
+  },
+  {
+    "id": "M05",
+    "setup": "2025年各区域的退款率",
+    "question": "那退款率最高的区域2025年各月的退款率是多少？",
+    "type": "followup",
+    "gold_sql": "WITH region_rates AS (SELECT r.region_name AS region_name, SUM(CASE WHEN o.status = 'refunded' THEN 1 ELSE 0 END) * 1.0 / COUNT(DISTINCT o.order_id) AS refund_rate FROM orders o JOIN customers c ON o.customer_id = c.customer_id JOIN regions r ON c.region_id = r.region_id WHERE o.status IN ('completed', 'refunded') AND o.order_date BETWEEN '2025-01-01' AND '2025-12-31' GROUP BY r.region_name), top_region AS (SELECT region_name FROM region_rates ORDER BY refund_rate DESC, region_name ASC LIMIT 1) SELECT substr(o.order_date, 1, 7) AS month, ROUND(SUM(CASE WHEN o.status = 'refunded' THEN 1 ELSE 0 END) * 1.0 / COUNT(DISTINCT o.order_id), 4) AS refund_rate FROM orders o JOIN customers c ON o.customer_id = c.customer_id JOIN regions r ON c.region_id = r.region_id WHERE o.status IN ('completed', 'refunded') AND o.order_date BETWEEN '2025-01-01' AND '2025-12-31' AND r.region_name = (SELECT region_name FROM top_region) GROUP BY substr(o.order_date, 1, 7) ORDER BY month ASC"
+  }
+]
