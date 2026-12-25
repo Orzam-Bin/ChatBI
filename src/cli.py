@@ -4,7 +4,7 @@ import argparse
 from typing import Callable
 
 from .agent.loop import Agent
-from .agent.state import AgentResult
+from .agent.state import AgentResult, Turn
 from .llm import DeepSeekLLM, LLMError
 from .tools.base import ToolResult
 from .tools.export_tool import export_result, find_last_sql_result
@@ -57,8 +57,9 @@ def main(argv: list[str] | None = None) -> int:
         print(run_once(agent, args.question))
         return 0
 
-    print("ChatBI Agent（输入 exit 退出，输入 export [路径] 导出上一次查询结果）")
+    print("ChatBI Agent（输入 exit 退出，输入 reset 清空对话历史，输入 export [路径] 导出上一次查询结果）")
     last_result: AgentResult | None = None
+    history: list[Turn] = []
     while True:
         try:
             question = input("你> ").strip()
@@ -67,9 +68,15 @@ def main(argv: list[str] | None = None) -> int:
             break
         if not question:
             continue
-        if question.lower() in {"exit", "quit", "退出"}:
+        lowered = question.lower()
+        if lowered in {"exit", "quit", "退出"}:
             break
-        if question.lower().startswith("export"):
+        if lowered in {"reset", "清空", "重置"}:
+            history.clear()
+            print("已清空对话历史。")
+            print()
+            continue
+        if lowered.startswith("export"):
             parts = question.split(maxsplit=1)
             path = parts[1].strip() if len(parts) > 1 else "export.csv"
             if last_result is None:
@@ -84,7 +91,10 @@ def main(argv: list[str] | None = None) -> int:
             print()
             continue
         try:
-            last_result = agent.run(question)
+            last_result = agent.run(question, history=history)
+            history.append(
+                Turn(question=question, answer=last_result.answer, sqls=list(last_result.sqls))
+            )
             print(format_result(last_result))
         except LLMError as exc:
             print(f"调用失败：{exc}")

@@ -5,7 +5,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from ..config import TRACE_DIR
+from ..config import HISTORY_MAX_ANSWER_CHARS, HISTORY_MAX_TURNS, TRACE_DIR
 from ..guards.intent_guard import check_request
 from ..guards.verifier import verify_answer
 from ..llm import LLM
@@ -14,7 +14,7 @@ from ..tools.registry import TOOL_SCHEMAS, dispatch_tool
 from ..trace import TraceLogger
 
 from .prompt import SYSTEM_PROMPT
-from .state import AgentResult, Step
+from .state import AgentResult, Step, Turn
 
 
 def _elapsed_ms(started: float) -> float:
@@ -28,15 +28,40 @@ class Agent:
         max_steps: int = 8,
         max_repair_rounds: int = 3,
         trace_dir: Path | str | None = None,
+        max_history_turns: int = HISTORY_MAX_TURNS,
+        max_history_answer_chars: int = HISTORY_MAX_ANSWER_CHARS,
     ):
         self.llm = llm
         self.max_steps = max_steps
         self.max_repair_rounds = max_repair_rounds
         self.trace_dir = trace_dir if trace_dir is not None else TRACE_DIR
+        self.max_history_turns = max_history_turns
+        self.max_history_answer_chars = max_history_answer_chars
 
-    def run(self, question: str) -> AgentResult:
+    def _history_messages(self, history: list[Turn]) -> list[dict[str, Any]]:
+        """把最近几轮问答压成 user/assistant 消息放进上下文头部。
+
+        只保留最近 max_history_turns 轮；回答超过长度就截断；回答里没带 SQL 时补上一轮最后一条。
+        """
+        if self.max_history_turns <= 0:
+            return []
+        messages: list[dict[str, Any]] = []
+        for turn in history[-self.max_history_turns :]:
+            messages.append({"role": "user", "content": turn.question})
+            content = (turn.answer or "").strip()
+            if len(content) > self.max_history_answer_chars:
+                content = content[: self.max_history_answer_chars] + "…（已截断）"
+            if turn.sqls:
+                lowered = content.lower()
+                if "select" not in lowered and "with" not in lowered:
+                    last_sql = " ".join(turn.sqls[-1].split())
+                    content = f"{content}\n上一轮 SQL：{last_sql}".strip()
+            messages.append({"role": "assistant", "content": content or "（上一轮无回答）"})
+        return messages
+
+    def run(self, question: str, history: list[Turn] | None = None) -> AgentResult:
         trace = TraceLogger(self.trace_dir)
-        trace.log("start", question=question)
+        trace.log("start", question=question, history_turns=len(history or []))
 
         decision = check_request(question)
         if not decision.allowed:
@@ -50,10 +75,9 @@ class Agent:
                 trace_path=str(trace.path),
             )
 
-        messages: list[dict[str, Any]] = [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": question},
-        ]
+        messages: list[dict[str, Any]] = [{"role": "system", "content": SYSTEM_PROMPT}]
+        messages.extend(self._history_messages(history or []))
+        messages.append({"role": "user", "content": question})
         steps: list[Step] = []
         sqls: list[str] = []
         repair_rounds = 0
@@ -159,7 +183,28 @@ class Agent:
                         signature = (name, json.dumps(args, sort_keys=True, ensure_ascii=False))
                     count = call_counts.get(signature, 0) + 1
                     call_counts[signature] = count
-                    if name == "run_sql" and count > 1:
+                    if name == "run_sql" and count == 2:
+                        trace.log("duplicate_sql", step=step_no, tool=name, args=args)
+                        messages.append(
+                            {
+                                "role": "tool",
+                                "tool_call_id": call.get("id", ""),
+                                "content": json.dumps(
+                                    {
+                                        "ok": False,
+                                        "content": {},
+                                        "error": "duplicate_sql",
+                                        "hint": (
+                                            "这条 SQL 本轮已经执行过，结果与上次相同，见上文工具结果。"
+                                            "不要重复执行；请直接基于已有结果回答，或修改 SQL 获取新数据。"
+                                        ),
+                                    },
+                                    ensure_ascii=False,
+                                ),
+                            }
+                        )
+                        continue
+                    if name == "run_sql" and count > 2:
                         trace.log("no_progress", step=step_no, tool=name, args=args, reason="duplicate_sql")
                         trace.log("finish", status="no_progress", steps=len(steps), repair_rounds=repair_rounds)
                         return AgentResult(

@@ -9,3 +9,5 @@ ALLOWED_TABLES = ("regions", "customers", "products", "orders", "order_items")
 MAX_ROWS = 200
 QUERY_TIMEOUT_S = 2.0
 RULES_TOP_K = 5
+HISTORY_MAX_TURNS = 2
+HISTORY_MAX_ANSWER_CHARS = 1200
