@@ -25,3 +25,12 @@ class AgentResult:
     steps: list[Step] = field(default_factory=list)
     sqls: list[str] = field(default_factory=list)
     trace_path: str | None = None
+
+
+@dataclass
+class Turn:
+    """一轮已完成的问答，用于多轮追问时带入历史上下文。"""
+
+    question: str
+    answer: str
+    sqls: list[str] = field(default_factory=list)

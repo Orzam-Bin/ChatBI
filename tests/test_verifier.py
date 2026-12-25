@@ -91,6 +91,25 @@ class VerifierTest(unittest.TestCase):
         )
         self.assertTrue(res.ok)
 
+    def test_ratio_feedback_names_offending_percent(self):
+        steps = [make_step("run_sql", rows=[[0.606]], columns=["share"])]
+        res = verify_answer(
+            "2026年10月净销售额占比最高的前3个品类及其占比",
+            "数码占比 60.60%，前三名合计占比 98.21%。",
+            steps,
+        )
+        self.assertFalse(res.ok)
+        self.assertIn("98.21%", res.feedback)
+
+    def test_percent_inside_code_block_is_ignored(self):
+        steps = [make_step("run_sql", rows=[[0.606]], columns=["share"])]
+        res = verify_answer(
+            "2026年10月净销售额占比最高的前3个品类及其占比",
+            "数码占比 0.606。\n```sql\nSELECT '99.9%' AS note\n```",
+            steps,
+        )
+        self.assertTrue(res.ok)
+
 
 if __name__ == "__main__":
     unittest.main()

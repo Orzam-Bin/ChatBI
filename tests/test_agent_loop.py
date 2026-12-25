@@ -101,12 +101,72 @@ class AgentLoopTest(unittest.TestCase):
             [
                 tool_message([tool_call("c1", "run_sql", {"sql": "SELECT COUNT(*) AS n FROM regions"})]),
                 tool_message([tool_call("c2", "run_sql", {"sql": "select count(*) as n from regions"})]),
+                tool_message([tool_call("c3", "run_sql", {"sql": "SELECT COUNT(*) AS n FROM regions"})]),
             ]
         )
         result = self.make_agent(llm, max_steps=5).run("有多少个区域？")
         self.assertEqual(result.status, "no_progress")
         self.assertEqual(len(result.steps), 1)
-        self.assertEqual(len(llm.calls), 2)
+        self.assertEqual(len(llm.calls), 3)
+
+    def test_duplicate_sql_gives_hint_and_can_finish(self):
+        llm = FakeLLM(
+            [
+                tool_message([tool_call("c1", "run_sql", {"sql": "SELECT COUNT(*) AS n FROM regions"})]),
+                tool_message([tool_call("c2", "run_sql", {"sql": "SELECT COUNT(*) AS n FROM regions"})]),
+                final_message("共有 8 个区域。"),
+            ]
+        )
+        result = self.make_agent(llm, max_steps=5).run("有多少个区域？")
+        self.assertEqual(result.status, "success")
+        self.assertEqual(len(result.steps), 1)
+        hint_messages = [
+            m
+            for m in llm.calls[2]["messages"]
+            if m["role"] == "tool" and "duplicate_sql" in m["content"]
+        ]
+        self.assertTrue(hint_messages)
+
+    def test_history_messages_prepended(self):
+        from src.agent.state import Turn
+
+        llm = FakeLLM(
+            [
+                tool_message([tool_call("c1", "run_sql", {"sql": "SELECT COUNT(*) AS n FROM regions"})]),
+                final_message("共有 8 个区域。"),
+            ]
+        )
+        history = [
+            Turn(
+                question="有哪些区域？",
+                answer="华东、华北。",
+                sqls=["SELECT region_name FROM regions"],
+            )
+        ]
+        result = self.make_agent(llm, 5).run("有多少个区域？", history=history)
+        self.assertEqual(result.status, "success")
+        msgs = llm.calls[0]["messages"]
+        self.assertEqual([m["role"] for m in msgs[:4]], ["system", "user", "assistant", "user"])
+        self.assertEqual(msgs[1]["content"], "有哪些区域？")
+        self.assertIn("华东、华北", msgs[2]["content"])
+        self.assertIn("SELECT region_name FROM regions", msgs[2]["content"])
+        self.assertEqual(msgs[3]["content"], "有多少个区域？")
+
+    def test_history_trims_turns_and_answer(self):
+        from src.agent.state import Turn
+
+        history = [Turn(question=f"q{i}", answer="答" * 20) for i in range(4)]
+        agent = Agent(
+            FakeLLM([]),
+            trace_dir=self.trace_dir,
+            max_history_turns=2,
+            max_history_answer_chars=10,
+        )
+        msgs = agent._history_messages(history)
+        self.assertEqual(len(msgs), 4)
+        self.assertEqual(msgs[0]["content"], "q2")
+        self.assertEqual(msgs[2]["content"], "q3")
+        self.assertIn("已截断", msgs[1]["content"])
 
     def test_unknown_tool_does_not_crash(self):
         llm = FakeLLM(
