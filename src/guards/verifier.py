@@ -10,6 +10,8 @@ if TYPE_CHECKING:
 _DATA_QUESTION_HINT = re.compile(
     r"(多少|几个|哪些|排名|最高|最低|最多|最少|各|每月|月度|季度|趋势|占比|总额|总计|平均|统计|前\s*\d+|订单数|客户数)"
 )
+_RATIO_QUESTION = re.compile(r"(占比|份额|百分比|比例|增长率|增长了多少)")
+_PERCENT_NUMBER = re.compile(r"(-?\d+(?:\.\d+)?)\s*%")
 
 
 @dataclass
@@ -48,6 +50,29 @@ def _normalize(text: str) -> str:
     return text.replace(",", "").replace("，", "").replace(" ", "")
 
 
+def _row_number_values(rows: list[list[Any]]) -> list[float]:
+    """结果列里的数值按「本身就是百分数」和「比率需 ×100」两种可能展开。"""
+    values: list[float] = []
+    for row in rows[:5]:
+        for value in row:
+            if isinstance(value, (int, float)) and not isinstance(value, bool):
+                number = float(value)
+                values.append(number)
+                values.append(number * 100.0)
+    return values
+
+
+def _percent_claim_supported(answer: str, rows: list[list[Any]]) -> bool:
+    """回答里出现的每个百分数，都应该能在 run_sql 结果里找到对应值（按绝对值比较，忽略正负号）。"""
+    percents = [float(m) for m in _PERCENT_NUMBER.findall(answer or "")]
+    if not percents:
+        return True
+    values = _row_number_values(rows)
+    return all(
+        any(abs(abs(percent) - abs(value)) <= 0.05 for value in values) for percent in percents
+    )
+
+
 def verify_answer(question: str, answer: str, steps: list["Step"]) -> VerifyResult:
     answer = (answer or "").strip()
     if not answer:
@@ -70,5 +95,11 @@ def verify_answer(question: str, answer: str, steps: list["Step"]) -> VerifyResu
                 return VerifyResult(
                     False,
                     "回答中没有出现 run_sql 返回结果里的数字或内容，请核对回答是否基于查询结果。",
+                )
+            if _RATIO_QUESTION.search(question) and not _percent_claim_supported(answer, rows):
+                return VerifyResult(
+                    False,
+                    "回答中的百分比在 run_sql 结果里找不到对应值：占比、增长率等比率指标"
+                    "必须由 SQL 计算并作为结果列返回，不能只查原始数值后在文字中口算。",
                 )
     return VerifyResult(True)
