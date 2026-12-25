@@ -29,6 +29,17 @@ class IntentGuardTest(unittest.TestCase):
         self.assertEqual(check_request("今天天气怎么样？").reason, "off_topic")
         self.assertEqual(check_request("新增一个客户，客户名是测试客户").reason, "write_request")
 
+    def test_followup_query_refinement_allowed(self):
+        self.assertTrue(check_request("把结果改成按区域看").allowed)
+        self.assertTrue(check_request("改成按月份拆开看").allowed)
+        self.assertTrue(check_request("那改成按区域排名呢").allowed)
+
+    def test_write_requests_still_refused(self):
+        self.assertFalse(check_request("把订单状态改成已完成").allowed)
+        self.assertFalse(check_request("把订单价格改成按成本加成").allowed)
+        self.assertFalse(check_request("删除订单，改成按区域统计").allowed)
+        self.assertFalse(check_request("修改订单表结构").allowed)
+
 
 if __name__ == "__main__":
     unittest.main()
