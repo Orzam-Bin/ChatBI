@@ -74,6 +74,8 @@ python eval/run_eval.py --mode agent --rule-rerank --runs 3    # 可选：search
 python eval/run_judge_eval.py --ablation none --verbose        # LLM-as-judge 回答质量（none / no-verifier）
 python eval/run_eval.py --mode agent --questions eval/questions_holdout.json --runs 3   # holdout 10 题
 python scripts/check_gold.py eval/questions_holdout.json   # 校验 holdout 标准 SQL
+python scripts/build_bird_subset.py          # 从 BIRD dev 抽 100 题子集（原始数据在 data/bird/，不进 git）
+python eval/run_bird_eval.py --mode agent_generic          # BIRD 子集：agent / agent_generic / baseline / all
 python eval/run_eval.py --mode agent --no-schema-in-prompt --runs 3   # 对照：用 list_tables/describe_table 查表
 python -m src.mcp_server                     # 启动 MCP server（stdio + JSON-RPC 2.0）
 python scripts/mcp_smoke.py                  # MCP 端到端冒烟（子进程走一遍协议）
@@ -124,8 +126,9 @@ Claude Desktop 等客户端配置示例（不依赖 cwd，用启动脚本）：
 - 消融 `eval/ABLATION_RESULTS.md`：去掉 search_rules 准确率 20%（RAG 是主要来源）；去修复循环 4/90 次 max_repair；去校验与完整版持平（执行准确率不看回答文本）
 - 可观测 `eval/OBSERVABILITY.md`：105 条 trace 汇总——缓存命中 84.69%，步数 P50 3 / P95 5，工具失败率 0%
 - 长期记忆 `eval/MEMORY_RESULTS.md`：开发题成功问答建记忆，holdout 10 题命中 10/10；带记忆 3 次均 100%，步数 3.23 → 1.77（-45%）、token 6375.7 → 3576.0（-44%）
+- 外部基准 `eval/BIRD_RESULTS.md`：BIRD dev 5 库 × 20 题子集（严格比对）——单轮基线 60%，通用 prompt agent 59%，ChatBI 默认 prompt agent 44%（失败归因：14/20 是多列/占比格式与基准口径冲突）；跑外部集挖出保留字表名转义、200 行截断两个 bug
 - 引用溯源：CLI 输出附「依据（检索到的规则）」与 SQL，来自工具结果（不是模型自述）
-- 182 个单元测试通过；小样本（30 开发 + 10 holdout + 5 多轮 + 5 注入），详见各结果文档
+- 194 个单元测试通过；小样本（30 开发 + 10 holdout + 5 多轮 + 5 注入 + BIRD 100 公开题），详见各结果文档
 - MCP：stdio + JSON-RPC 2.0 暴露 tools / resources / prompts，`scripts/mcp_smoke.py` 端到端通过
 
 ## 边界
@@ -157,6 +160,7 @@ Claude Desktop 等客户端配置示例（不依赖 cwd，用启动脚本）：
 - [x] D13c 消融实验：no-rules 20%、no-repair 4/90 max_repair、no-verifier 持平；trace 汇总缓存命中 84.69%（150 个单测通过，tag v0.18.0）
 - [x] D14 RAG 深度：RRF / multi-query / LLM rerank / 特征哈希混合检索对照；rerank 把 hit@1 拉到 96.67%；LLM-as-judge 4.97/5（173 个单测通过，tag v0.19.0）
 - [x] D15 长期记忆 + 引用溯源：成功问答→memory.jsonl，相似历史 SQL + 时间衰减注入 prompt；holdout 步数 -45%、token -44%；CLI 输出规则依据（182 个单测通过，tag v0.20.0）
+- [x] D16 外部基准 BIRD：dev 5 库 × 20 题子集（严格比对）单轮 60% / 通用 prompt agent 59% / 默认 prompt 44%；修复保留字表名转义（194 个单测通过，tag v0.21.0）
 
 ## Git 规范
 
