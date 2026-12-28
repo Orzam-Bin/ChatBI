@@ -381,6 +381,12 @@ def main(argv: list[str] | None = None) -> int:
         help="把紧凑 schema 摘要放进 system prompt 并去掉 list_tables/describe_table（默认开启）；"
         "--no-schema-in-prompt 恢复用工具查表",
     )
+    parser.add_argument(
+        "--ablation",
+        choices=["none", "no-verifier", "no-repair", "no-rules"],
+        default="none",
+        help="消融实验：no-verifier 跳过回答校验；no-repair 关闭修复循环；no-rules 去掉 search_rules",
+    )
     args = parser.parse_args(argv)
 
     questions = json.loads(Path(args.questions).read_text(encoding="utf-8"))
@@ -393,11 +399,21 @@ def main(argv: list[str] | None = None) -> int:
         agent_name = "Agent（RAG + 护栏 + 修复循环）"
         if args.schema_in_prompt:
             agent_name += " · schema 进 system prompt"
+        agent_kwargs: dict[str, Any] = {"max_steps": 8, "include_schema": args.schema_in_prompt}
+        if args.ablation == "no-verifier":
+            agent_kwargs["verify_enabled"] = False
+            agent_name += " · 消融：去校验"
+        elif args.ablation == "no-repair":
+            agent_kwargs["max_repair_rounds"] = 0
+            agent_name += " · 消融：去修复循环"
+        elif args.ablation == "no-rules":
+            agent_kwargs["rules_enabled"] = False
+            agent_name += " · 消融：去掉 search_rules"
         all_metrics = []
         for i in range(runs):
             if runs > 1:
                 print(f"\n--- Agent 第 {i + 1}/{runs} 次 ---")
-            agent = Agent(llm, max_steps=8, include_schema=args.schema_in_prompt)
+            agent = Agent(llm, **agent_kwargs)
             metrics = evaluate_agent(agent, questions, limit=args.limit, verbose=args.verbose)
             print_summary(agent_name, metrics)
             all_metrics.append(metrics)
