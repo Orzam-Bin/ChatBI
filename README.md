@@ -59,6 +59,7 @@ MCP 入口（`src/mcp_server.py`）复用同一套工具与护栏，把能力暴
 python scripts/init_db.py                    # 重建示例库
 python scripts/check_gold.py                 # 校验 30 道标准 SQL
 python -m unittest discover -s tests -t .    # 跑单元测试
+python scripts/verify_offline.py             # 离线回归验收（单测 + gold SQL + 检索基线，不调 API）
 python -m src.cli                            # 交互模式（默认开长期记忆；--no-memory 关闭）
 python -m src.cli -q "2026年10月总净销售额是多少？"   # 只问一个问题
 python -m src.memory stats                   # 长期记忆管理：stats / list / clear
