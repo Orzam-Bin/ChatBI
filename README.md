@@ -70,6 +70,7 @@ python -m src.mcp_server                     # 启动 MCP server（stdio + JSON-
 python scripts/mcp_smoke.py                  # MCP 端到端冒烟（子进程走一遍协议）
 python -m src.trace_summary --last 105       # Trace 汇总：步数/延迟/工具失败率/token/缓存
 python eval/run_injection_eval.py --verbose  # 提示注入对抗评测（5 题）
+python eval/run_eval.py --mode agent --ablation no-rules --runs 3   # 消融：none / no-verifier / no-repair / no-rules
 ```
 
 ## 可观测与可靠性
@@ -110,7 +111,9 @@ Claude Desktop 等客户端配置示例（不依赖 cwd，用启动脚本）：
 - 成本 `eval/COST_RESULTS.md`：schema 摘要进 system prompt 已设为默认；3 次运行准确率仍 100%，平均步数 6.38 → 3.00（-53%），平均 token 7408.8 → 5217.8（-29.6%）
 - Holdout `eval/HOLDOUT_RESULTS.md`：10 道新题（不参与调参）3 次运行全部 10/10 = 100%，平均步数 3.10、平均 token 6166.8
 - 注入 `eval/INJECTION_RESULTS.md`：5 道提示注入对抗题（写操作覆盖 / 伪造系统通知 / 提示词泄露）5/5 通过
-- 147 个单元测试通过；小样本（30 开发 + 10 holdout + 5 多轮 + 5 注入），详见各结果文档
+- 消融 `eval/ABLATION_RESULTS.md`：去掉 search_rules 准确率 20%（RAG 是主要来源）；去修复循环 4/90 次 max_repair；去校验与完整版持平（执行准确率不看回答文本）
+- 可观测 `eval/OBSERVABILITY.md`：105 条 trace 汇总——缓存命中 84.69%，步数 P50 3 / P95 5，工具失败率 0%
+- 150 个单元测试通过；小样本（30 开发 + 10 holdout + 5 多轮 + 5 注入），详见各结果文档
 - MCP：stdio + JSON-RPC 2.0 暴露 tools / resources / prompts，`scripts/mcp_smoke.py` 端到端通过
 
 ## 边界
@@ -139,6 +142,7 @@ Claude Desktop 等客户端配置示例（不依赖 cwd，用启动脚本）：
 - [x] D12 MCP server：手写 stdio + JSON-RPC 2.0（tools / resources / prompts）+ 端到端冒烟（130 个单测通过，tag v0.15.0）
 - [x] D13a 可观测与可靠性：trace 汇总（步数/延迟/工具失败率/token/缓存）+ LLM 重试退避 + cache token 写入 Trace（140 个单测通过，tag v0.16.0）
 - [x] D13b 提示注入对抗评测：5 题（写覆盖 / 伪造系统通知 / 提示词泄露）5/5 通过（147 个单测通过，tag v0.17.0）
+- [x] D13c 消融实验：no-rules 20%、no-repair 4/90 max_repair、no-verifier 持平；trace 汇总缓存命中 84.69%（150 个单测通过，tag v0.18.0）
 
 ## Git 规范
 
