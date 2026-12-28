@@ -12,6 +12,17 @@ from .tools.export_tool import export_result, find_last_sql_result
 
 def format_result(result: AgentResult) -> str:
     lines: list[str] = [result.answer.strip() or "（空回答）", "", f"状态：{result.status}"]
+    rules: list[str] = []
+    for step in result.steps:
+        if step.tool == "search_rules" and step.ok:
+            for item in (step.content or {}).get("results") or []:
+                title = item.get("title") if isinstance(item, dict) else None
+                if title and title not in rules:
+                    rules.append(title)
+    if rules:
+        lines.append("依据（检索到的规则）：")
+        for title in rules:
+            lines.append("  " + title)
     if result.sqls:
         lines.append("SQL：")
         for sql in result.sqls:
@@ -45,10 +56,16 @@ def export_last(result: AgentResult, path: str, confirm_fn: Callable[[str], bool
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="ChatBI Agent CLI")
     parser.add_argument("-q", "--question", help="只问一个问题后退出")
+    parser.add_argument(
+        "--memory",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="启用长期记忆：成功问答写入 data/memory.jsonl，新问题检索相似历史 SQL 作参考（默认开启，--no-memory 关闭）",
+    )
     args = parser.parse_args(argv)
 
     try:
-        agent = Agent(DeepSeekLLM(), max_steps=8)
+        agent = Agent(DeepSeekLLM(), max_steps=8, use_memory=args.memory)
     except LLMError as exc:
         print(f"初始化失败：{exc}")
         return 1
