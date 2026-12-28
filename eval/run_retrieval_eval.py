@@ -122,7 +122,7 @@ def print_summary(summary: dict[str, Any], title_by_id: dict[str, str]) -> None:
             print("  " + line)
 
 
-def _build_index(method: str, chunks: list[Any]) -> Any:
+def _build_index(method: str, chunks: list[Any], model_name: str = "BAAI/bge-small-zh-v1.5") -> Any:
     base = RulesIndex(chunks)
     if method == "bm25":
         return base
@@ -130,6 +130,11 @@ def _build_index(method: str, chunks: list[Any]) -> Any:
         from src.retrieval.advanced import HybridIndex
 
         return HybridIndex(base)
+    if method in {"embedding", "hybrid-embed"}:
+        from src.retrieval.embedding import EmbeddingIndex, HybridEmbeddingIndex
+
+        embed_index = EmbeddingIndex(chunks, model_name=model_name)
+        return embed_index if method == "embedding" else HybridEmbeddingIndex(base, embed_index)
     from src.llm import DeepSeekLLM
     from src.retrieval.advanced import MultiQueryIndex, RerankIndex
 
@@ -151,10 +156,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ks", default="1,3,5", help="命中率考察的 k 列表，逗号分隔，如 1,3,5,6,7")
     parser.add_argument(
         "--method",
-        choices=["bm25", "multi-query", "hybrid", "rerank", "multi-query+rerank"],
+        choices=["bm25", "multi-query", "hybrid", "rerank", "multi-query+rerank", "embedding", "hybrid-embed"],
         default="bm25",
-        help="检索方法：bm25 基线 / multi-query 查询改写 / rerank LLM 重排 / hybrid 混合",
+        help="检索方法：bm25 基线 / multi-query / rerank / hybrid（特征哈希）/ embedding（fastembed 语义向量）/ hybrid-embed（BM25+语义 RRF）",
     )
+    parser.add_argument("--model", default="BAAI/bge-small-zh-v1.5", help="embedding 方法使用的模型")
     args = parser.parse_args(argv)
 
     ks = tuple(int(x) for x in args.ks.split(",") if x.strip())
@@ -162,7 +168,7 @@ def main(argv: list[str] | None = None) -> int:
     labels = load_labels(args.labels)
     chunks = load_rules()
     title_by_id = {c.id: c.title for c in chunks}
-    index = _build_index(args.method, chunks)
+    index = _build_index(args.method, chunks, model_name=args.model)
     print(f"method={args.method}")
     summary = evaluate_retrieval(index, questions, labels, ks=ks)
 
