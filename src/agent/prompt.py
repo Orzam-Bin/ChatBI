@@ -19,31 +19,40 @@ SYSTEM_PROMPT = """你是 ChatBI 数据分析助手，用中文回答业务数�
 当前业务基准日期：2026-12-01。
 """
 
-_TOOL_LINE = (
+_TOOL_BLOCK = (
     "你可以使用这些工具：\n"
     "- list_tables / describe_table：了解数据库表结构\n"
     "- search_rules：检索业务口径与规则\n"
     "- run_sql：执行只读 SELECT 查询"
 )
-_TOOL_LINE_NO_SCHEMA = (
-    "你可以使用这些工具：\n"
-    "- search_rules：检索业务口径与规则\n"
-    "- run_sql：执行只读 SELECT 查询"
-)
-_SCHEMA_RULE = "2. 写 SQL 前先确认表结构，必要时用 list_tables / describe_table。"
-_SCHEMA_RULE_NO_SCHEMA = "2. 表结构已在下方完整给出，直接写 SQL，不需要再调用表结构工具。"
+_RULE_1_RULES = "1. 先判断问题需要哪些表和哪些指标口径；口径不确定时，先调用 search_rules。"
+_RULE_1_NO_RULES = "1. 先判断问题需要哪些表和哪些指标口径，直接写 SQL。"
+_RULE_2_SCHEMA = "2. 写 SQL 前先确认表结构，必要时用 list_tables / describe_table。"
+_RULE_2_NO_SCHEMA = "2. 表结构已在下方完整给出，直接写 SQL，不需要再调用表结构工具。"
 
 
-def build_system_prompt(schema_text: str | None = None) -> str:
-    """把紧凑 schema 摘要放进 system prompt 的变体；不传则返回默认 SYSTEM_PROMPT。"""
-    if not schema_text:
-        return SYSTEM_PROMPT
-    prompt = SYSTEM_PROMPT.replace(_TOOL_LINE, _TOOL_LINE_NO_SCHEMA).replace(
-        _SCHEMA_RULE, _SCHEMA_RULE_NO_SCHEMA
+def build_system_prompt(schema_text: str | None = None, include_rules: bool = True) -> str:
+    """按开关裁剪 system prompt：schema 摘要进 prompt、是否保留 search_rules 工具。
+
+    两个开关都为默认时返回 SYSTEM_PROMPT 原文。
+    """
+    include_schema = bool(schema_text)
+    tool_lines = ["- run_sql：执行只读 SELECT 查询"]
+    if include_rules:
+        tool_lines.insert(0, "- search_rules：检索业务口径与规则")
+    if not include_schema:
+        tool_lines.insert(0, "- list_tables / describe_table：了解数据库表结构")
+    prompt = SYSTEM_PROMPT.replace(
+        _TOOL_BLOCK, "你可以使用这些工具：\n" + "\n".join(tool_lines)
     )
-    return (
-        prompt.rstrip()
-        + "\n\n数据库表结构（列名 类型，PK=主键，→=外键目标）：\n"
-        + schema_text.strip()
-        + "\n"
-    )
+    if not include_rules:
+        prompt = prompt.replace(_RULE_1_RULES, _RULE_1_NO_RULES)
+    if include_schema:
+        prompt = prompt.replace(_RULE_2_SCHEMA, _RULE_2_NO_SCHEMA)
+        prompt = (
+            prompt.rstrip()
+            + "\n\n数据库表结构（列名 类型，PK=主键，→=外键目标）：\n"
+            + schema_text.strip()
+            + "\n"
+        )
+    return prompt

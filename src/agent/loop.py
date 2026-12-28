@@ -7,14 +7,14 @@ from typing import Any
 
 from ..config import HISTORY_MAX_ANSWER_CHARS, HISTORY_MAX_TURNS, TRACE_DIR
 from ..guards.intent_guard import check_request
-from ..guards.verifier import verify_answer
+from ..guards.verifier import VerifyResult, verify_answer
 from ..llm import LLM
 from ..tools.base import ToolResult
-from ..tools.registry import TOOL_SCHEMAS, TOOL_SCHEMAS_WITHOUT_SCHEMA, dispatch_tool
+from ..tools.registry import TOOL_SCHEMAS, dispatch_tool
 from ..tools.schema_tools import schema_summary
 from ..trace import TraceLogger
 
-from .prompt import SYSTEM_PROMPT, build_system_prompt
+from .prompt import build_system_prompt
 from .state import AgentResult, Step, Turn
 
 
@@ -32,6 +32,8 @@ class Agent:
         max_history_turns: int = HISTORY_MAX_TURNS,
         max_history_answer_chars: int = HISTORY_MAX_ANSWER_CHARS,
         include_schema: bool = True,
+        verify_enabled: bool = True,
+        rules_enabled: bool = True,
     ):
         self.llm = llm
         self.max_steps = max_steps
@@ -40,12 +42,18 @@ class Agent:
         self.max_history_turns = max_history_turns
         self.max_history_answer_chars = max_history_answer_chars
         self.include_schema = include_schema
+        self.verify_enabled = verify_enabled
+        self.rules_enabled = rules_enabled
+        schema_text = schema_summary() if include_schema else None
+        self.system_prompt = build_system_prompt(schema_text, include_rules=rules_enabled)
+        schemas = list(TOOL_SCHEMAS)
         if include_schema:
-            self.system_prompt = build_system_prompt(schema_summary())
-            self.tool_schemas = TOOL_SCHEMAS_WITHOUT_SCHEMA
-        else:
-            self.system_prompt = SYSTEM_PROMPT
-            self.tool_schemas = TOOL_SCHEMAS
+            schemas = [
+                t for t in schemas if t["function"]["name"] not in {"list_tables", "describe_table"}
+            ]
+        if not rules_enabled:
+            schemas = [t for t in schemas if t["function"]["name"] != "search_rules"]
+        self.tool_schemas = schemas
 
     def _history_messages(self, history: list[Turn]) -> list[dict[str, Any]]:
         """把最近几轮问答压成 user/assistant 消息放进上下文头部。
@@ -131,7 +139,7 @@ class Agent:
 
             if not tool_calls:
                 answer = assistant_msg["content"]
-                verdict = verify_answer(question, answer, steps)
+                verdict = verify_answer(question, answer, steps) if self.verify_enabled else VerifyResult(True)
                 trace.log(
                     "verify",
                     step=step_no,
