@@ -69,6 +69,14 @@ TOOL_SCHEMAS: list[dict[str, Any]] = [
 ]
 
 
+# 把表结构放进 system prompt 时使用：去掉 list_tables / describe_table 两个工具
+TOOL_SCHEMAS_WITHOUT_SCHEMA = [
+    item
+    for item in TOOL_SCHEMAS
+    if item["function"]["name"] not in {"list_tables", "describe_table"}
+]
+
+
 def dispatch_tool(name: str, arguments: dict[str, Any] | str | None = None) -> ToolResult:
     if isinstance(arguments, str):
         try:

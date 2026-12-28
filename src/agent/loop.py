@@ -10,10 +10,11 @@ from ..guards.intent_guard import check_request
 from ..guards.verifier import verify_answer
 from ..llm import LLM
 from ..tools.base import ToolResult
-from ..tools.registry import TOOL_SCHEMAS, dispatch_tool
+from ..tools.registry import TOOL_SCHEMAS, TOOL_SCHEMAS_WITHOUT_SCHEMA, dispatch_tool
+from ..tools.schema_tools import schema_summary
 from ..trace import TraceLogger
 
-from .prompt import SYSTEM_PROMPT
+from .prompt import SYSTEM_PROMPT, build_system_prompt
 from .state import AgentResult, Step, Turn
 
 
@@ -30,6 +31,7 @@ class Agent:
         trace_dir: Path | str | None = None,
         max_history_turns: int = HISTORY_MAX_TURNS,
         max_history_answer_chars: int = HISTORY_MAX_ANSWER_CHARS,
+        include_schema: bool = False,
     ):
         self.llm = llm
         self.max_steps = max_steps
@@ -37,6 +39,13 @@ class Agent:
         self.trace_dir = trace_dir if trace_dir is not None else TRACE_DIR
         self.max_history_turns = max_history_turns
         self.max_history_answer_chars = max_history_answer_chars
+        self.include_schema = include_schema
+        if include_schema:
+            self.system_prompt = build_system_prompt(schema_summary())
+            self.tool_schemas = TOOL_SCHEMAS_WITHOUT_SCHEMA
+        else:
+            self.system_prompt = SYSTEM_PROMPT
+            self.tool_schemas = TOOL_SCHEMAS
 
     def _history_messages(self, history: list[Turn]) -> list[dict[str, Any]]:
         """把最近几轮问答压成 user/assistant 消息放进上下文头部。
@@ -75,7 +84,7 @@ class Agent:
                 trace_path=str(trace.path),
             )
 
-        messages: list[dict[str, Any]] = [{"role": "system", "content": SYSTEM_PROMPT}]
+        messages: list[dict[str, Any]] = [{"role": "system", "content": self.system_prompt}]
         messages.extend(self._history_messages(history or []))
         messages.append({"role": "user", "content": question})
         steps: list[Step] = []
@@ -89,7 +98,7 @@ class Agent:
         for step_no in range(1, self.max_steps + 1):
             call_started = time.perf_counter()
             try:
-                response = self.llm.chat(messages, TOOL_SCHEMAS)
+                response = self.llm.chat(messages, self.tool_schemas)
             except Exception as exc:
                 trace.log(
                     "llm_error",
