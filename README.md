@@ -60,6 +60,7 @@ MCP 入口（`src/mcp_server.py`）复用同一套工具与护栏，把能力暴
 python scripts/init_db.py                    # 重建示例库
 python scripts/check_gold.py                 # 校验 30 道标准 SQL
 python -m unittest discover -s tests -t .    # 跑单元测试
+python scripts/verify_offline.py             # 离线回归验收（单测 + gold SQL + 检索基线，不调 API）
 python -m src.cli                            # 交互模式（默认开长期记忆；--no-memory 关闭）
 python -m src.cli -q "2026年10月总净销售额是多少？"   # 只问一个问题
 python -m src.memory stats                   # 长期记忆管理：stats / list / clear
@@ -132,7 +133,7 @@ Claude Desktop 等客户端配置示例（不依赖 cwd，用启动脚本）：
 - 长期记忆 `eval/MEMORY_RESULTS.md`：开发题成功问答建记忆，holdout 10 题命中 10/10；带记忆 3 次均 100%，步数 3.23 → 1.77（-45%）、token 6375.7 → 3576.0（-44%）
 - 外部基准 `eval/BIRD_RESULTS.md`：BIRD dev 11 库 × 150 题分层子集（simple 50/moderate 55/challenging 45，严格比对，3 次运行）——单轮基线 49.56%，通用 prompt agent 52.44%，ChatBI 默认 prompt 30.67%（失败归因：14/20 是多列/占比格式与基准口径冲突）；跑外部集挖出保留字表名转义、200 行截断两个 bug
 - 引用溯源：CLI 输出附「依据（检索到的规则）」与 SQL，来自工具结果（不是模型自述）
-- 194 个单元测试通过；小样本（30 开发 + 10 holdout + 5 多轮 + 5 注入 + BIRD 150 公开题），详见各结果文档
+- 201 个单元测试通过；小样本（30 开发 + 10 holdout + 5 多轮 + 5 注入 + BIRD 150 公开题），详见各结果文档
 - MCP：stdio + JSON-RPC 2.0 暴露 tools / resources / prompts，`scripts/mcp_smoke.py` 端到端通过
 
 ## 边界
@@ -171,6 +172,7 @@ Claude Desktop 等客户端配置示例（不依赖 cwd，用启动脚本）：
 - [x] D17 BIRD 扩到 11 库 150 题分层（50/55/45）× 3 次运行：基线 49.56% / 通用 prompt agent 52.44% / 默认 prompt 30.67%（tag v0.22.0）
 - [x] D18 真语义 embedding 对照：fastembed + bge-small-zh-v1.5——embedding-only hit@1 83.33% / MRR 0.8917；BM25+embedding 混合 hit@5 100% / MRR 0.9067 但 full@3 63.33%，仍不如 LLM 重排；默认仍 bm25（197 个单测，tag v0.23.0）
 - [x] D19 上下文压缩：超过窗口的较早轮次 LLM 摘要（≤150 字）放 system prompt，失败退回窗口；6 轮评测窗口 6.67% → 压缩 73.33%（198→201 单测，tag v0.24.0）
+- [x] D20 回归验收：scripts/verify_offline.py（单测 + gold SQL + 评测集结构 + 检索基线阈值，不调 API）+ GitHub Actions 工作流（201 个单测，tag v0.25.0）
 
 ## Git 规范
 
