@@ -5,12 +5,13 @@ import time
 from pathlib import Path
 from typing import Any
 
-from ..config import HISTORY_MAX_ANSWER_CHARS, HISTORY_MAX_TURNS, TRACE_DIR
+from ..config import HISTORY_MAX_ANSWER_CHARS, HISTORY_MAX_TURNS, RULES_TOP_K, TRACE_DIR
 from ..guards.intent_guard import check_request
 from ..guards.verifier import VerifyResult, verify_answer
 from ..llm import LLM
 from ..tools.base import ToolResult
 from ..tools.registry import TOOL_SCHEMAS, dispatch_tool
+from ..tools.rules_tool import search_rules_reranked
 from ..tools.schema_tools import schema_summary
 from ..trace import TraceLogger
 
@@ -34,6 +35,7 @@ class Agent:
         include_schema: bool = True,
         verify_enabled: bool = True,
         rules_enabled: bool = True,
+        rule_rerank: bool = False,
     ):
         self.llm = llm
         self.max_steps = max_steps
@@ -44,6 +46,7 @@ class Agent:
         self.include_schema = include_schema
         self.verify_enabled = verify_enabled
         self.rules_enabled = rules_enabled
+        self.rule_rerank = rule_rerank
         schema_text = schema_summary() if include_schema else None
         self.system_prompt = build_system_prompt(schema_text, include_rules=rules_enabled)
         schemas = list(TOOL_SCHEMAS)
@@ -237,6 +240,15 @@ class Agent:
                 tool_started = time.perf_counter()
                 if parse_error:
                     result = ToolResult(False, {}, "工具参数不是合法 JSON", error="invalid_json")
+                elif name == "search_rules" and self.rule_rerank:
+                    query = args.get("query")
+                    if not isinstance(query, str) or not query.strip():
+                        result = ToolResult(False, {}, "缺少参数 query", error="missing_argument")
+                    else:
+                        top_k = args.get("top_k", RULES_TOP_K)
+                        if not isinstance(top_k, int) or top_k <= 0:
+                            top_k = RULES_TOP_K
+                        result = search_rules_reranked(query, self.llm, top_k=top_k)
                 else:
                     result = dispatch_tool(name, args)
                 if name == "run_sql" and isinstance(args.get("sql"), str):
@@ -258,6 +270,7 @@ class Agent:
                     )
                 )
                 rows = content.get("row_count")
+                meta = getattr(result, "meta", None) or {}
                 trace.log(
                     "tool_call",
                     step=step_no,
@@ -268,6 +281,8 @@ class Agent:
                     error=result.error,
                     rows=rows,
                     elapsed_ms=elapsed_ms,
+                    extra_prompt_tokens=int(meta.get("llm_prompt_tokens", 0)),
+                    extra_completion_tokens=int(meta.get("llm_completion_tokens", 0)),
                 )
 
                 err_count = 0

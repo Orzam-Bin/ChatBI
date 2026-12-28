@@ -138,6 +138,23 @@ class BaselineTest(unittest.TestCase):
         self.assertEqual(metrics["sql_success_rate"], 1.0)
 
 
+class TraceTokensTest(unittest.TestCase):
+    def test_counts_extra_tool_tokens(self):
+        import os
+        import tempfile
+
+        from eval.run_eval import trace_tokens
+
+        with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False, encoding="utf-8") as fh:
+            fh.write(json.dumps({"event": "llm_call", "prompt_tokens": 10, "completion_tokens": 2}) + "\n")
+            fh.write(json.dumps({"event": "tool_call", "extra_prompt_tokens": 100, "extra_completion_tokens": 5}) + "\n")
+            path = fh.name
+        try:
+            self.assertEqual(trace_tokens(path), 117)
+        finally:
+            os.remove(path)
+
+
 class HoldoutQuestionsTest(unittest.TestCase):
     def test_holdout_disjoint_from_dev(self):
         holdout = json.loads((ROOT / "eval" / "questions_holdout.json").read_text(encoding="utf-8"))
