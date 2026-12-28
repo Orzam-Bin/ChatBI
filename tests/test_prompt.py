@@ -61,6 +61,24 @@ class BuildSystemPromptTest(unittest.TestCase):
             self.assertEqual(result.status, "success")
             self.assertEqual(len(llm.calls), 1)
 
+    def test_extra_context_in_system_prompt(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            llm = FakeLLM([{"message": {"role": "assistant", "content": "ok"}}])
+            agent = Agent(
+                llm, trace_dir=tmp, verify_enabled=False, extra_context="该列表示销售额"
+            )
+            agent.run("有多少个区域？")
+            system = llm.calls[0]["messages"][0]["content"]
+            self.assertIn("补充信息", system)
+            self.assertIn("该列表示销售额", system)
+
+    def test_system_prompt_override(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            agent = Agent(FakeLLM([]), trace_dir=tmp, system_prompt_override="CUSTOM PROMPT")
+            self.assertEqual(agent.system_prompt, "CUSTOM PROMPT")
+            names = [t["function"]["name"] for t in agent.tool_schemas]
+            self.assertEqual(names, ["search_rules", "run_sql"])
+
 
 if __name__ == "__main__":
     unittest.main()

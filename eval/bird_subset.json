@@ -1,0 +1,813 @@
+{
+  "source": "BIRD dev (2024-06-27 release), https://bird-bench.github.io/, CC BY-SA 4.0",
+  "seed": 42,
+  "dbs": [
+    "toxicology",
+    "debit_card_specializing",
+    "superhero",
+    "student_club",
+    "financial"
+  ],
+  "questions": [
+    {
+      "id": "B001",
+      "db_id": "toxicology",
+      "question": "What are the atoms that are bonded in the molecule TR001 with the bond ID of TR001_2_6?",
+      "evidence": "TR001 is the molecule id; TR001_2_6 is the bond id",
+      "gold_sql": "SELECT SUBSTR(T.bond_id, 1, 7) AS atom_id1 , T.molecule_id || SUBSTR(T.bond_id, 8, 2) AS atom_id2 FROM bond AS T WHERE T.molecule_id = 'TR001' AND T.bond_id = 'TR001_2_6'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B002",
+      "db_id": "toxicology",
+      "question": "Among the single bond molecule id, which molecules are not carcinogenic?",
+      "evidence": "label = '-' means molecules are non-carcinogenic; single bond refers to bond_type = '-';",
+      "gold_sql": "SELECT DISTINCT T1.molecule_id FROM bond AS T1 INNER JOIN molecule AS T2 ON T1.molecule_id = T2.molecule_id WHERE T2.label = '-' AND T1.bond_type = '-'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B003",
+      "db_id": "toxicology",
+      "question": "What is the atom ID of double bonded carbon in TR012 molecule?",
+      "evidence": "carbon refers to element = 'c'; double bond refers to bond_type = ' = ';",
+      "gold_sql": "SELECT T1.atom_id FROM atom AS T1 INNER JOIN molecule AS T2 ON T1.molecule_id = T2.molecule_id INNER JOIN bond AS T3 ON T2.molecule_id = T3.molecule_id WHERE T2.molecule_id = 'TR012' AND T3.bond_type = '=' AND T1.element = 'c'",
+      "difficulty": "moderate"
+    },
+    {
+      "id": "B004",
+      "db_id": "toxicology",
+      "question": "Of the first 100 molecules in number order, how many are carcinogenic?",
+      "evidence": "first 100 molecules in number order refers to molecule_id between 'TR000' and 'TR099'; label = '+' means molecules are carcinogenic",
+      "gold_sql": "SELECT COUNT(T.molecule_id) FROM molecule AS T WHERE molecule_id BETWEEN 'TR000' AND 'TR099' AND T.label = '+'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B005",
+      "db_id": "toxicology",
+      "question": "In the molecule TR008, how many carbons are present?",
+      "evidence": "carbon refers to element = 'c'",
+      "gold_sql": "SELECT COUNT(T.atom_id) FROM atom AS T WHERE T.molecule_id = 'TR008' AND T.element = 'c'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B006",
+      "db_id": "toxicology",
+      "question": "What type of label is not on molecules with atoms with tin?",
+      "evidence": "tin refers to element ! = 'sn'; label = '+' mean molecules are carcinogenic; label = '-' means molecules are non-carcinogenic",
+      "gold_sql": "SELECT DISTINCT T2.label FROM atom AS T1 INNER JOIN molecule AS T2 ON T1.molecule_id = T2.molecule_id WHERE T1.element != 'sn'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B007",
+      "db_id": "toxicology",
+      "question": "List the toxicology elements associated with molecule TR001.",
+      "evidence": "TR001 is the molecule id",
+      "gold_sql": "SELECT DISTINCT T.element FROM atom AS T WHERE T.molecule_id = 'TR001'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B008",
+      "db_id": "toxicology",
+      "question": "List out the atom id that belongs to the TR346 molecule and how many bond type can be created by this molecule?",
+      "evidence": "",
+      "gold_sql": "SELECT T1.atom_id, COUNT(DISTINCT T2.bond_type),T1.molecule_id FROM atom AS T1 INNER JOIN bond AS T2 ON T1.molecule_id = T2.molecule_id WHERE T1.molecule_id = 'TR000' GROUP BY T1.atom_id, T2.bond_type",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B009",
+      "db_id": "toxicology",
+      "question": "Name chemical elements that form a bond TR001_10_11.",
+      "evidence": "element = 'cl' means Chlorine; element = 'c' means Carbon; element = 'h' means Hydrogen; element = 'o' means Oxygen, element = 's' means Sulfur; element = 'n' means Nitrogen, element = 'p' means Phosphorus, element = 'na' means Sodium, element = 'br' means Bromine, element = 'f' means Fluorine; element = 'i' means Iodine; element = 'sn' means Tin; element = 'pb' means Lead; element = 'te' means Tellurium; element = 'ca' means Calcium; TR001_10_11 is the bond id; molecule id refers to SUBSTR(bond_id, 1, 5); atom 1 refers to SUBSTR(bond_id, 7, 2); atom 2 refers to SUBSTR(bond_id, 10, 2)",
+      "gold_sql": "SELECT T1.element FROM atom AS T1 INNER JOIN connected AS T2 ON T1.atom_id = T2.atom_id INNER JOIN bond AS T3 ON T2.bond_id = T3.bond_id WHERE T3.bond_id = 'TR001_10_11'",
+      "difficulty": "challenging"
+    },
+    {
+      "id": "B010",
+      "db_id": "toxicology",
+      "question": "How many molecules have a double bond type and among these molecule, how many are labeled as carcinogenic compound?",
+      "evidence": "double bond refers to bond_type = ' = '; label = '+' mean molecules are carcinogenic;",
+      "gold_sql": "SELECT COUNT(DISTINCT T2.molecule_id), SUM(CASE WHEN T2.label = '+' THEN 1 ELSE 0 END) FROM bond AS T1 INNER JOIN molecule AS T2 ON T1.molecule_id = T2.molecule_id WHERE T1.bond_type = '='",
+      "difficulty": "moderate"
+    },
+    {
+      "id": "B011",
+      "db_id": "toxicology",
+      "question": "In the non-carcinogenic molecules, how many contain chlorine atoms?",
+      "evidence": "non-carcinogenic molecules refers to label = '-'; chlorine atoms refers to element = 'cl'",
+      "gold_sql": "SELECT COUNT(DISTINCT T1.molecule_id) FROM molecule AS T1 INNER JOIN atom AS T2 ON T1.molecule_id = T2.molecule_id WHERE T2.element = 'cl' AND T1.label = '-'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B012",
+      "db_id": "toxicology",
+      "question": "in molecules with triple bonds, how many of them are not carcinogenic?",
+      "evidence": "triple bond refers to bond_type = '#'; label = '-' means molecules are non-carcinogenic",
+      "gold_sql": "SELECT COUNT(DISTINCT T1.molecule_id) FROM molecule AS T1 INNER JOIN bond AS T2 ON T1.molecule_id = T2.molecule_id WHERE T2.bond_type = '#' AND T1.label = '-'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B013",
+      "db_id": "toxicology",
+      "question": "What atoms comprise TR186?",
+      "evidence": "TR186 is a molecule id",
+      "gold_sql": "SELECT T.atom_id FROM atom AS T WHERE T.molecule_id = 'TR186'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B014",
+      "db_id": "toxicology",
+      "question": "How many double bonds does TR006 have and is it carcinogenic?",
+      "evidence": "label = '+' mean molecules are carcinogenic; label = '-' means molecules are non-carcinogenic; double bond refers to bond_type = ' = ';",
+      "gold_sql": "SELECT COUNT(T1.bond_id), T2.label FROM bond AS T1 INNER JOIN molecule AS T2 ON T1.molecule_id = T2.molecule_id WHERE T1.bond_type = '=' AND T2.molecule_id = 'TR006' GROUP BY T2.label",
+      "difficulty": "moderate"
+    },
+    {
+      "id": "B015",
+      "db_id": "toxicology",
+      "question": "List down the molecule id for non carcinogenic molecules.",
+      "evidence": "label = '-' means molecules are non-carcinogenic",
+      "gold_sql": "SELECT T.molecule_id FROM molecule AS T WHERE T.label = '-'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B016",
+      "db_id": "toxicology",
+      "question": "How many atoms belong to the molecule that element is hydrogen and labeled with carcinogenic compound?",
+      "evidence": "label = '+' mean molecules are carcinogenic; hydrogen refers to element = h'",
+      "gold_sql": "SELECT COUNT(T1.atom_id) AS atomnums_h FROM atom AS T1 INNER JOIN molecule AS T2 ON T1.molecule_id = T2.molecule_id WHERE T2.label = '+' AND T1.element = 'h'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B017",
+      "db_id": "toxicology",
+      "question": "Among the molecules which contain \"cl\" element, which of them are carcinogenic?",
+      "evidence": "label = '+' mean molecules are carcinogenic;",
+      "gold_sql": "SELECT DISTINCT T1.molecule_id FROM atom AS T1 INNER JOIN molecule AS T2 ON T1.molecule_id = T2.molecule_id WHERE T1.element = 'cl' AND T2.label = '+'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B018",
+      "db_id": "toxicology",
+      "question": "What is the type of bond that molecule TR000 has when involved in any bonds?",
+      "evidence": "type of bond refers to bond_type; TR000 is the molecule id",
+      "gold_sql": "SELECT DISTINCT T.bond_type FROM bond AS T WHERE T.molecule_id = 'TR000'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B019",
+      "db_id": "toxicology",
+      "question": "Identify all connected atoms with a triple bond.",
+      "evidence": "triple bond refers to bond_type = '#';",
+      "gold_sql": "SELECT T2.atom_id, T2.atom_id2 FROM bond AS T1 INNER JOIN connected AS T2 ON T1.bond_id = T2.bond_id WHERE T1.bond_type = '#'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B020",
+      "db_id": "toxicology",
+      "question": "What are the atoms of the triple bond with the molecule \"TR041\"?",
+      "evidence": "TR041 is the molecule id; triple bond refers to bond_type = '#';",
+      "gold_sql": "SELECT T2.atom_id, T2.atom_id2 FROM atom AS T1 INNER JOIN connected AS T2 ON T1.atom_id = T2.atom_id INNER JOIN bond AS T3 ON T2.bond_id = T3.bond_id WHERE T3.bond_type = '#' AND T3.molecule_id = 'TR041'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B021",
+      "db_id": "debit_card_specializing",
+      "question": "For the deal happened at 2012/8/24 12:42:00, which country was it?",
+      "evidence": "'2012/8/24 12:42:00' can refer to date = '2012-08-24' AND T1.time = '12:42:00' in the database",
+      "gold_sql": "SELECT T2.Country FROM transactions_1k AS T1 INNER JOIN gasstations AS T2 ON T1.GasStationID = T2.GasStationID WHERE T1.Date = '2012-08-24' AND T1.Time = '12:42:00'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B022",
+      "db_id": "debit_card_specializing",
+      "question": "Please list the chains of the gas stations with transactions in euro.",
+      "evidence": "",
+      "gold_sql": "SELECT DISTINCT T3.ChainID FROM transactions_1k AS T1 INNER JOIN customers AS T2 ON T1.CustomerID = T2.CustomerID INNER JOIN gasstations AS T3 ON T1.GasStationID = T3.GasStationID WHERE T2.Currency = 'EUR'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B023",
+      "db_id": "debit_card_specializing",
+      "question": "Which customers, paying in CZK, consumed the most gas in 2011?",
+      "evidence": "Year 2011 can be presented as Between 201101 And 201112, which means between January and December in 2011",
+      "gold_sql": "SELECT T1.CustomerID FROM customers AS T1 INNER JOIN yearmonth AS T2 ON T1.CustomerID = T2.CustomerID WHERE T1.Currency = 'CZK' AND T2.Date BETWEEN 201101 AND 201112 GROUP BY T1.CustomerID ORDER BY SUM(T2.Consumption) DESC LIMIT 1",
+      "difficulty": "moderate"
+    },
+    {
+      "id": "B024",
+      "db_id": "debit_card_specializing",
+      "question": "Please list the disparate time of the transactions taken place in the gas stations from chain no. 11.",
+      "evidence": "",
+      "gold_sql": "SELECT DISTINCT T1.Time FROM transactions_1k AS T1 INNER JOIN gasstations AS T2 ON T1.GasStationID = T2.GasStationID WHERE T2.ChainID = 11",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B025",
+      "db_id": "debit_card_specializing",
+      "question": "How many percent of LAM customer consumed more than 46.73?",
+      "evidence": "Percentage of LAM customer consumed more than 46.73 = (Total no. of LAM customers who consumed more than 46.73 / Total no. of LAM customers) * 100.",
+      "gold_sql": "SELECT CAST(SUM(IIF(T2.Consumption > 46.73, 1, 0)) AS FLOAT) * 100 / COUNT(T1.CustomerID) FROM customers AS T1 INNER JOIN yearmonth AS T2 ON T1.CustomerID = T2.CustomerID WHERE T1.Segment = 'LAM'",
+      "difficulty": "moderate"
+    },
+    {
+      "id": "B026",
+      "db_id": "debit_card_specializing",
+      "question": "Which country's gas station had the first paid cusomer in 2012/8/25?",
+      "evidence": "'2012/8/25' can be represented by '2012-08-25'",
+      "gold_sql": "SELECT T2.Country FROM transactions_1k AS T1 INNER JOIN gasstations AS T2 ON T1.GasStationID = T2.GasStationID WHERE T1.Date = '2012-08-25' ORDER BY T1.Time DESC LIMIT 1",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B027",
+      "db_id": "debit_card_specializing",
+      "question": "How much did customer 6 consume in total between August and November 2013?",
+      "evidence": "Between August And November 2013 refers to Between 201308 And 201311; The first 4 strings of the Date values in the yearmonth table can represent year; The 5th and 6th string of the date can refer to month.",
+      "gold_sql": "SELECT SUM(Consumption) FROM yearmonth WHERE CustomerID = 6 AND Date BETWEEN '201308' AND '201311'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B028",
+      "db_id": "debit_card_specializing",
+      "question": "In 2012, who had the least consumption in LAM?",
+      "evidence": "Year 2012 can be presented as Between 201201 And 201212; The first 4 strings of the Date values in the yearmonth table can represent year.",
+      "gold_sql": "SELECT T1.CustomerID FROM customers AS T1 INNER JOIN yearmonth AS T2 ON T1.CustomerID = T2.CustomerID WHERE T1.Segment = 'LAM' AND SUBSTR(T2.Date, 1, 4) = '2012' GROUP BY T1.CustomerID ORDER BY SUM(T2.Consumption) ASC LIMIT 1",
+      "difficulty": "moderate"
+    },
+    {
+      "id": "B029",
+      "db_id": "debit_card_specializing",
+      "question": "Which segment had the least consumption?",
+      "evidence": "",
+      "gold_sql": "SELECT T1.Segment FROM customers AS T1 INNER JOIN yearmonth AS T2 ON T1.CustomerID = T2.CustomerID GROUP BY T1.Segment ORDER BY SUM(T2.Consumption) ASC LIMIT 1",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B030",
+      "db_id": "debit_card_specializing",
+      "question": "What segment did the customer have at 2012/8/23 21:20:00?",
+      "evidence": "'2012/8/23' can be represented by '2012-08-23'",
+      "gold_sql": "SELECT T2.Segment FROM transactions_1k AS T1 INNER JOIN customers AS T2 ON T1.CustomerID = T2.CustomerID WHERE T1.date = '2012-08-23' AND T1.time = '21:20:00'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B031",
+      "db_id": "debit_card_specializing",
+      "question": "What percentage of KAM customers pay in euros?",
+      "evidence": "Percentage of KAM uses Euro = (Total of KAM uses Euro / Total of KAM) * 100%.",
+      "gold_sql": "SELECT CAST(SUM(Currency = 'EUR') AS FLOAT) * 100 / COUNT(CustomerID) FROM customers WHERE Segment = 'KAM'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B032",
+      "db_id": "debit_card_specializing",
+      "question": "Who is the top spending customer and how much is the average price per single item purchased by this customer? What currency was being used?",
+      "evidence": "average price per single item = Total(price) / Total(amount)",
+      "gold_sql": "SELECT T2.CustomerID, SUM(T2.Price / T2.Amount), T1.Currency FROM customers AS T1 INNER JOIN transactions_1k AS T2 ON T1.CustomerID = T2.CustomerID WHERE T2.CustomerID = ( SELECT CustomerID FROM yearmonth ORDER BY Consumption DESC LIMIT 1 ) GROUP BY T2.CustomerID, T1.Currency",
+      "difficulty": "moderate"
+    },
+    {
+      "id": "B033",
+      "db_id": "debit_card_specializing",
+      "question": "Which client segment consumed the least in September 2013?",
+      "evidence": "September 2013 refers to yearmonth.date = '201309'",
+      "gold_sql": "SELECT T1.Segment FROM customers AS T1 INNER JOIN yearmonth AS T2 ON T1.CustomerID = T2.CustomerID WHERE T2.Date = '201309' GROUP BY T1.CustomerID ORDER BY SUM(T2.Consumption) ASC LIMIT 1",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B034",
+      "db_id": "debit_card_specializing",
+      "question": "How many transactions were paid in CZK in the morning of 2012/8/26?",
+      "evidence": "'2012/8/26' can be represented by '2012-08-26'; The morning refers to the time before '13:00:00'",
+      "gold_sql": "SELECT COUNT(T1.TransactionID) FROM transactions_1k AS T1 INNER JOIN customers AS T2 ON T1.CustomerID = T2.CustomerID WHERE T1.Date = '2012-08-26' AND T1.Time < '13:00:00' AND T2.Currency = 'CZK'",
+      "difficulty": "moderate"
+    },
+    {
+      "id": "B035",
+      "db_id": "debit_card_specializing",
+      "question": "How many more \"discount\" gas stations does the Czech Republic have compared to Slovakia?",
+      "evidence": "Czech Republic can be represented as the Country value in gasstations table is 'CZE'; Slovakia can be represented as the Country value in the gasstations table is 'SVK';  Computation of more \"discount\" gas stations= Total no. of discount gas stations in Czech Republic - Total no. of discount gas stations in Slovakia",
+      "gold_sql": "SELECT SUM(IIF(Country = 'CZE', 1, 0)) - SUM(IIF(Country = 'SVK', 1, 0)) FROM gasstations WHERE Segment = 'Discount'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B036",
+      "db_id": "debit_card_specializing",
+      "question": "What is the highest monthly consumption in the year 2012?",
+      "evidence": "The first 4 strings of the Date values in the yearmonth table can represent year; The 5th and 6th string of the date can refer to month.",
+      "gold_sql": "SELECT SUM(Consumption) FROM yearmonth WHERE SUBSTR(Date, 1, 4) = '2012' GROUP BY SUBSTR(Date, 5, 2) ORDER BY SUM(Consumption) DESC LIMIT 1",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B037",
+      "db_id": "debit_card_specializing",
+      "question": "What is the ratio of customers who pay in EUR against customers who pay in CZK?",
+      "evidence": "ratio of customers who pay in EUR against customers who pay in CZK = count(Currency = 'EUR') / count(Currency = 'CZK').",
+      "gold_sql": "SELECT CAST(SUM(IIF(Currency = 'EUR', 1, 0)) AS FLOAT) / SUM(IIF(Currency = 'CZK', 1, 0)) AS ratio FROM customers",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B038",
+      "db_id": "debit_card_specializing",
+      "question": "What is the percentage of the customers who used EUR in 2012/8/25?",
+      "evidence": "'2012/8/25' can be represented by '2012-08-25'",
+      "gold_sql": "SELECT CAST(SUM(IIF(T2.Currency = 'EUR', 1, 0)) AS FLOAT) * 100 / COUNT(T1.CustomerID) FROM transactions_1k AS T1 INNER JOIN customers AS T2 ON T1.CustomerID = T2.CustomerID WHERE T1.Date = '2012-08-25'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B039",
+      "db_id": "debit_card_specializing",
+      "question": "There's one customer spent 214582.17 in the June of 2013, which currency did he/she use?",
+      "evidence": "June of 2013 means Date contains '201306' in the yearmonth.date of the database",
+      "gold_sql": "SELECT T2.Currency FROM yearmonth AS T1 INNER JOIN customers AS T2 ON T1.CustomerID = T2.CustomerID WHERE T1.Date = '201306' AND T1.Consumption = 214582.17",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B040",
+      "db_id": "debit_card_specializing",
+      "question": "For all the people who paid more than 29.00 per unit of product id No.5. Give their consumption status in the August of 2012.",
+      "evidence": "August of 2012 refers to the Date value = '201208' ; Price per unit of product = Price / Amount;",
+      "gold_sql": "SELECT T2.Consumption FROM transactions_1k AS T1 INNER JOIN yearmonth AS T2 ON T1.CustomerID = T2.CustomerID WHERE T1.Price / T1.Amount > 29.00 AND T1.ProductID = 5 AND T2.Date = '201208'",
+      "difficulty": "moderate"
+    },
+    {
+      "id": "B041",
+      "db_id": "superhero",
+      "question": "What is Copycat's race?",
+      "evidence": "Copycat is the superhero_name;",
+      "gold_sql": "SELECT T2.race FROM superhero AS T1 INNER JOIN race AS T2 ON T1.race_id = T2.id WHERE T1.superhero_name = 'Copycat'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B042",
+      "db_id": "superhero",
+      "question": "Calculate the average height of all neutral superheroes.",
+      "evidence": "",
+      "gold_sql": "SELECT AVG(T1.height_cm) FROM superhero AS T1 INNER JOIN alignment AS T2 ON T1.alignment_id = T2.id WHERE T2.alignment = 'Neutral'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B043",
+      "db_id": "superhero",
+      "question": "Find the average weight of the heroes who are aliens.",
+      "evidence": "average = AVG(weight_kg); aliens refers to race = 'Alien';",
+      "gold_sql": "SELECT CAST(SUM(T1.weight_kg) AS REAL) / COUNT(T1.id) FROM superhero AS T1 INNER JOIN race AS T2 ON T1.race_id = T2.id WHERE T2.race = 'Alien'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B044",
+      "db_id": "superhero",
+      "question": "Provide the full name of the superhero named Alien.",
+      "evidence": "",
+      "gold_sql": "SELECT full_name FROM superhero WHERE superhero_name = 'Alien'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B045",
+      "db_id": "superhero",
+      "question": "What is the hero's full name with the highest attribute in strength?",
+      "evidence": "highest attribute in strength refers to MAX(attribute_value) WHERE attribute_name = 'strength';",
+      "gold_sql": "SELECT T1.full_name FROM superhero AS T1 INNER JOIN hero_attribute AS T2 ON T1.id = T2.hero_id INNER JOIN attribute AS T3 ON T2.attribute_id = T3.id WHERE T3.attribute_name = 'Strength' ORDER BY T2.attribute_value DESC LIMIT 1",
+      "difficulty": "moderate"
+    },
+    {
+      "id": "B046",
+      "db_id": "superhero",
+      "question": "Provide superheroes' names who have the adaptation power.",
+      "evidence": "adaptation power refers to power_name = 'Adaptation';",
+      "gold_sql": "SELECT T1.superhero_name FROM superhero AS T1 INNER JOIN hero_power AS T2 ON T1.id = T2.hero_id INNER JOIN superpower AS T3 ON T2.power_id = T3.id WHERE T3.power_name = 'Adaptation'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B047",
+      "db_id": "superhero",
+      "question": "What is the average weight of all female superheroes?",
+      "evidence": "female refers to gender = 'Female'; average weight refers to AVG(weight_kg)",
+      "gold_sql": "SELECT AVG(T1.weight_kg) FROM superhero AS T1 INNER JOIN gender AS T2 ON T1.gender_id = T2.id WHERE T2.gender = 'Female'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B048",
+      "db_id": "superhero",
+      "question": "What is the average of superheroes with no skin colour?",
+      "evidence": "average = DIVIDE(COUNT(superhero.id), SUM(skin_colour_id = 1)); no skin colour refers to skin_colour_id WHERE colour.id = 1;",
+      "gold_sql": "SELECT CAST(COUNT(*) AS REAL) / SUM(CASE WHEN T2.id = 1 THEN 1 ELSE 0 END) FROM superhero AS T1 INNER JOIN colour AS T2 ON T1.skin_colour_id = T2.id",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B049",
+      "db_id": "superhero",
+      "question": "Count the fastest superheroes.",
+      "evidence": "fastest refers to attribute_value = 100 WHERE attribute_name = 'Speed';",
+      "gold_sql": "SELECT COUNT(T3.superhero_name) FROM hero_attribute AS T1 INNER JOIN attribute AS T2 ON T1.attribute_id = T2.id INNER JOIN superhero AS T3 ON T1.hero_id = T3.id WHERE T2.attribute_name = 'Speed' AND T1.attribute_value = 100",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B050",
+      "db_id": "superhero",
+      "question": "What is the eyes colour of Abraham Sapien?",
+      "evidence": "eye colour refers to colour.colour where eye_colour_id = colour.id; Abraham Sapien is the full name of superhero;",
+      "gold_sql": "SELECT T2.colour FROM superhero AS T1 INNER JOIN colour AS T2 ON T1.eye_colour_id = T2.id WHERE T1.full_name = 'Abraham Sapien'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B051",
+      "db_id": "superhero",
+      "question": "Provide the names of superheroes with attribute value between 75 to 80.",
+      "evidence": "names of superheroes refers to superhero_name; attribute value between 75 to 80 refers to attribute_value BETWEEN 75 AND 80;",
+      "gold_sql": "SELECT T1.superhero_name FROM superhero AS T1 INNER JOIN hero_attribute AS T2 ON T1.id = T2.hero_id WHERE T2.attribute_value BETWEEN 75 AND 80",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B052",
+      "db_id": "superhero",
+      "question": "How many percent of female heroes were published by Marvel Comics?",
+      "evidence": "percent = MULTIPLY(DIVIDE(SUM(gender = 'Female' WHERE publisher_name = 'Marvel Comics'), COUNT(publisher_name = 'Marvel Comics')), 100); female heroes refers to gender = 'Female'; Marvel Comics refers to publisher_name = 'Marvel Comics';",
+      "gold_sql": "SELECT CAST(COUNT(CASE WHEN T2.publisher_name = 'Marvel Comics' THEN 1 ELSE NULL END) AS REAL) * 100 / COUNT(T1.id) FROM superhero AS T1 INNER JOIN publisher AS T2 ON T1.publisher_id = T2.id INNER JOIN gender AS T3 ON T1.gender_id = T3.id WHERE T3.gender = 'Female'",
+      "difficulty": "challenging"
+    },
+    {
+      "id": "B053",
+      "db_id": "superhero",
+      "question": "Among the male superheroes, list the super hero names of superheroes with weight greater than the 79% average weight of all superheroes.",
+      "evidence": "super hero names refers to superhero_name;male superheros refers to gender = 'Male';Calculation = weight_kg > MULTIPLY(AVG(weight_kg), 0.79)",
+      "gold_sql": "SELECT T1.superhero_name FROM superhero AS T1 INNER JOIN gender AS T2 ON T1.gender_id = T2.id WHERE T2.gender = 'Male' AND T1.weight_kg * 100 > ( SELECT AVG(weight_kg) FROM superhero ) * 79",
+      "difficulty": "moderate"
+    },
+    {
+      "id": "B054",
+      "db_id": "superhero",
+      "question": "How many superheroes did DC Comics publish?",
+      "evidence": "superheroes that DC Comics published refers to publisher_name = 'DC Comics'",
+      "gold_sql": "SELECT COUNT(T1.id) FROM superhero AS T1 INNER JOIN publisher AS T2 ON T1.publisher_id = T2.id WHERE T2.publisher_name = 'DC Comics'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B055",
+      "db_id": "superhero",
+      "question": "Among the superheroes with height from 170 to 190, list the names of the superheroes with no eye color.",
+      "evidence": "height from 170 to 190 refers to height_cm BETWEEN 170 AND 190; no eye color refers to colour = 'No Colour'",
+      "gold_sql": "SELECT DISTINCT T1.superhero_name FROM superhero AS T1 INNER JOIN colour AS T2 ON T1.eye_colour_id = T2.id WHERE T1.height_cm BETWEEN 170 AND 190 AND T2.colour = 'No Colour'",
+      "difficulty": "moderate"
+    },
+    {
+      "id": "B056",
+      "db_id": "superhero",
+      "question": "List down at least five full name of Demi-God superheroes.",
+      "evidence": "Demi-God superheroes refers to race = 'Demi-God'",
+      "gold_sql": "SELECT T1.full_name FROM superhero AS T1 INNER JOIN race AS T2 ON T1.race_id = T2.id WHERE T2.race = 'Demi-God'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B057",
+      "db_id": "superhero",
+      "question": "Who is the dumbest superhero?",
+      "evidence": "the dumbest superhero refers to MIN(attribute_value) where attribute_name = 'Intelligence'",
+      "gold_sql": "SELECT T1.superhero_name FROM superhero AS T1 INNER JOIN hero_attribute AS T2 ON T1.id = T2.hero_id INNER JOIN attribute AS T3 ON T2.attribute_id = T3.id WHERE T3.attribute_name = 'Intelligence' ORDER BY T2.attribute_value LIMIT 1",
+      "difficulty": "moderate"
+    },
+    {
+      "id": "B058",
+      "db_id": "superhero",
+      "question": "Provide the eye colour of the superhero who has Karen Beecher-Duncan as their full name.",
+      "evidence": "eye colour refers to colour.colour where eye_colour_id = colour.id; Karen Beecher-Duncan is the full name of superhero;",
+      "gold_sql": "SELECT T2.colour FROM superhero AS T1 INNER JOIN colour AS T2 ON T1.eye_colour_id = T2.id WHERE T1.full_name = 'Karen Beecher-Duncan'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B059",
+      "db_id": "superhero",
+      "question": "Provide the superpowers of the superhero called Deathlok.",
+      "evidence": "superpowers refers to power_name; Deathlok refers to superhero_name = 'Deathlok'",
+      "gold_sql": "SELECT T3.power_name FROM superhero AS T1 INNER JOIN hero_power AS T2 ON T1.id = T2.hero_id INNER JOIN superpower AS T3 ON T2.power_id = T3.id WHERE T1.superhero_name = 'Deathlok'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B060",
+      "db_id": "superhero",
+      "question": "How many superheroes have the super power of \"Super Strength\"?",
+      "evidence": "super power of \"Super Strength\" refers to power_name = 'Super Strength'",
+      "gold_sql": "SELECT COUNT(T1.hero_id) FROM hero_power AS T1 INNER JOIN superpower AS T2 ON T1.power_id = T2.id WHERE T2.power_name = 'Super Strength'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B061",
+      "db_id": "student_club",
+      "question": "How many members attended the \"Women's Soccer\" event?",
+      "evidence": "'Women's Soccer' is the event name;",
+      "gold_sql": "SELECT COUNT(T2.link_to_member) FROM event AS T1 INNER JOIN attendance AS T2 ON T1.event_id = T2.link_to_event WHERE T1.event_name = 'Women''s Soccer'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B062",
+      "db_id": "student_club",
+      "question": "How many students of the Student_Club have attended the event \"Women's Soccer\"?",
+      "evidence": "Women's Soccer is an event name",
+      "gold_sql": "SELECT COUNT(T1.event_id) FROM event AS T1 INNER JOIN attendance AS T2 ON T1.event_id = T2.link_to_event WHERE T1.event_name = 'Women''s Soccer'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B063",
+      "db_id": "student_club",
+      "question": "Write the full names of students who received funds on the date of 9/9/2019 and include the amount received.",
+      "evidence": "full name refers to first_name, last_name, amount of funds received refers to amount, received funds on date refers to date_received",
+      "gold_sql": "SELECT DISTINCT T3.first_name, T3.last_name, T4.amount FROM event AS T1 INNER JOIN attendance AS T2 ON T1.event_id = T2.link_to_event INNER JOIN member AS T3 ON T3.member_id = T2.link_to_member INNER JOIN income AS T4 ON T4.link_to_member = T3.member_id WHERE T4.date_received = '2019-09-09'",
+      "difficulty": "challenging"
+    },
+    {
+      "id": "B064",
+      "db_id": "student_club",
+      "question": "Which student has been entrusted to manage the budget for the Yearly Kickoff?",
+      "evidence": "name of students means the full name; full name refers to first_name, last_name;'Yearly Kickoff' is an event name;",
+      "gold_sql": "SELECT T4.first_name, T4.last_name FROM event AS T1 INNER JOIN budget AS T2 ON T1.event_id = T2.link_to_event INNER JOIN expense AS T3 ON T2.budget_id = T3.link_to_budget INNER JOIN member AS T4 ON T3.link_to_member = T4.member_id WHERE T1.event_name = 'Yearly Kickoff'",
+      "difficulty": "moderate"
+    },
+    {
+      "id": "B065",
+      "db_id": "student_club",
+      "question": "State the name of students from Georgetown, South Carolina.",
+      "evidence": "name of students means the full name; full name refers to first_name, last_name; Georgetown is a city; South Carolina is a state",
+      "gold_sql": "SELECT T1.first_name, T1.last_name FROM member AS T1 INNER JOIN zip_code AS T2 ON T1.zip = T2.zip_code WHERE T2.city = 'Georgetown' AND T2.state = 'South Carolina'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B066",
+      "db_id": "student_club",
+      "question": "Calculate the amount budgeted for 'April Speaker' event. List all the budgeted categories for said event in an ascending order based on their amount budgeted.",
+      "evidence": "'April Speaker' is an event name; amount budgeted refers to SUM(amount); budget categories refers to category",
+      "gold_sql": "SELECT T2.category, SUM(T2.amount) FROM event AS T1 JOIN budget AS T2 ON T1.event_id = T2.link_to_event WHERE T1.event_name = 'April Speaker' GROUP BY T2.category ORDER BY SUM(T2.amount) ASC",
+      "difficulty": "moderate"
+    },
+    {
+      "id": "B067",
+      "db_id": "student_club",
+      "question": "Which budget category does the expense 'Posters' fall to?",
+      "evidence": "'Posters' refers to expense description",
+      "gold_sql": "SELECT DISTINCT T2.category FROM expense AS T1 INNER JOIN budget AS T2 ON T1.link_to_budget = T2.budget_id WHERE T1.expense_description = 'Posters'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B068",
+      "db_id": "student_club",
+      "question": "Who was the first one paid his/her dues? Tell the full name.",
+      "evidence": "full name refers to first_name, last_name; first paid dues refers to MIN(received_date) where source = 'Dues'",
+      "gold_sql": "SELECT T1.first_name, T1.last_name FROM member AS T1 INNER JOIN income AS T2 ON T1.member_id = T2.link_to_member WHERE T2.source = 'Dues' ORDER BY T2.date_received LIMIT 1",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B069",
+      "db_id": "student_club",
+      "question": "What is the total expense for the Yearly Kickoff?",
+      "evidence": "'Yearly Kickoff' is an event name; total expense refers to SUM(cost)",
+      "gold_sql": "SELECT SUM(T3.cost) FROM event AS T1 INNER JOIN budget AS T2 ON T1.event_id = T2.link_to_event INNER JOIN expense AS T3 ON T2.budget_id = T3.link_to_budget WHERE T1.event_name = 'Yearly Kickoff'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B070",
+      "db_id": "student_club",
+      "question": "What is the percentage of the cost for the meeting events?",
+      "evidence": "meeting events refers to type = 'Meeting'; percentage = DIVIDE( SUM(cost), COUNT(event_id)) * 100",
+      "gold_sql": "SELECT SUM(CASE WHEN T1.type = 'Meeting' THEN T3.cost ELSE 0 END) * 100 / SUM(T3.cost) FROM event AS T1 INNER JOIN budget AS T2 ON T1.event_id = T2.link_to_event INNER JOIN expense AS T3 ON T2.budget_id = T3.link_to_budget",
+      "difficulty": "moderate"
+    },
+    {
+      "id": "B071",
+      "db_id": "student_club",
+      "question": "List the names of closed event as \"game\" that was closed from 3/15/2019 to 3/20/2020.",
+      "evidence": "name of events refers event_name; game event that was closed refers to type = 'Game' where status = 'Closed'; event_date BETWEEN '2019-03-15' and '2020-03-20'; ",
+      "gold_sql": "SELECT DISTINCT event_name FROM event WHERE type = 'Game' AND date(SUBSTR(event_date, 1, 10)) BETWEEN '2019-03-15' AND '2020-03-20' AND status = 'Closed'",
+      "difficulty": "moderate"
+    },
+    {
+      "id": "B072",
+      "db_id": "student_club",
+      "question": "List all the expenses incurred by the vice president.",
+      "evidence": "expense refers to expense_description; 'Vice President' is a position of the Student Club",
+      "gold_sql": "SELECT T2.expense_id, T2.expense_description FROM member AS T1 INNER JOIN expense AS T2 ON T1.member_id = T2.link_to_member WHERE T1.position = 'Vice President'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B073",
+      "db_id": "student_club",
+      "question": "Calculate the difference of the total amount spent in all events by the Student_Club in year 2019 and 2020.",
+      "evidence": "The first 4 strings of the event_date values in the event table can represent year; The difference of the total amount spent = SUBTRACT(spent where YEAR(event_date) = 2019, spent where YEAR(event_date) = 2020)",
+      "gold_sql": "SELECT SUM(CASE WHEN SUBSTR(T1.event_date, 1, 4) = '2019' THEN T2.spent ELSE 0 END) - SUM(CASE WHEN SUBSTR(T1.event_date, 1, 4) = '2020' THEN T2.spent ELSE 0 END) AS num FROM event AS T1 INNER JOIN budget AS T2 ON T1.event_id = T2.link_to_event",
+      "difficulty": "moderate"
+    },
+    {
+      "id": "B074",
+      "db_id": "student_club",
+      "question": "List the full name of the top five members who spend the most money in the descending order of spending.",
+      "evidence": "full name refers to first_name, last_name; spend the most money refers to MAX(expense.cost)",
+      "gold_sql": "SELECT T3.first_name, T3.last_name FROM expense AS T1 INNER JOIN budget AS T2 ON T1.link_to_budget = T2.budget_id INNER JOIN member AS T3 ON T1.link_to_member = T3.member_id ORDER BY T2.spent DESC LIMIT 5",
+      "difficulty": "moderate"
+    },
+    {
+      "id": "B075",
+      "db_id": "student_club",
+      "question": "How many student have the position of president?",
+      "evidence": "'President' is a position of Student Club",
+      "gold_sql": "SELECT COUNT(member_id) FROM member WHERE position = 'President'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B076",
+      "db_id": "student_club",
+      "question": "State the category of events were held at MU 215.",
+      "evidence": "'MU 215' is the location of event; ",
+      "gold_sql": "SELECT DISTINCT T2.category FROM event AS T1 INNER JOIN budget AS T2 ON T1.event_id = T2.link_to_event WHERE T1.location = 'MU 215'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B077",
+      "db_id": "student_club",
+      "question": "Calculate the total amount spent on speaker gifts and list the name of the event they were spent on.",
+      "evidence": "total amount spent = SUM(spent) where category = 'Speaker Gifts'",
+      "gold_sql": "SELECT SUM(T1.spent), T2.event_name FROM budget AS T1 INNER JOIN event AS T2 ON T1.link_to_event = T2.event_id WHERE T1.category = 'Speaker Gifts' GROUP BY T2.event_name",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B078",
+      "db_id": "student_club",
+      "question": "What department offers the major that Pierce and Guidi took?",
+      "evidence": "",
+      "gold_sql": "SELECT T2.department FROM member AS T1 INNER JOIN major AS T2 ON T1.link_to_major = T2.major_id WHERE T1.last_name = 'Pierce' OR T1.last_name = 'Guidi'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B079",
+      "db_id": "student_club",
+      "question": "Identify the type of expenses and their total value approved for 'October Meeting' event.",
+      "evidence": "total value refers to SUM(cost); 'October Meeting' is an event name;",
+      "gold_sql": "SELECT T1.type, SUM(T3.cost) FROM event AS T1 INNER JOIN budget AS T2 ON T1.event_id = T2.link_to_event INNER JOIN expense AS T3 ON T2.budget_id = T3.link_to_budget WHERE T1.event_name = 'October Meeting'",
+      "difficulty": "moderate"
+    },
+    {
+      "id": "B080",
+      "db_id": "student_club",
+      "question": "Which student was able to generate income more than $40?",
+      "evidence": "name of students means the full name; full name refers to first_name, last_name; generate income more than $50 refers to income.amount > 40",
+      "gold_sql": "SELECT T1.first_name, T1.last_name FROM member AS T1 INNER JOIN income AS T2 ON T1.member_id = T2.link_to_member WHERE T2.amount > 40",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B081",
+      "db_id": "financial",
+      "question": "List the loan ID, district and average salary for loan with duration of 60 months.",
+      "evidence": "A3 refers to regions; A11 refers to average salary",
+      "gold_sql": "SELECT T3.loan_id, T2.A2, T2.A11 FROM account AS T1 INNER JOIN district AS T2 ON T1.district_id = T2.district_id INNER JOIN loan AS T3 ON T1.account_id = T3.account_id WHERE T3.duration = 60",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B082",
+      "db_id": "financial",
+      "question": "Please list the name of the districts with accounts that made withdrawal transactions.",
+      "evidence": "A2 refers to district name; type = 'VYDAJ' stands for withdrawal transactions",
+      "gold_sql": "SELECT DISTINCT T1.A2 FROM district AS T1 INNER JOIN account AS T2 ON T1.district_id = T2.district_id INNER JOIN trans AS T3 ON T2.account_id = T3.account_id WHERE T3.type = 'VYDAJ'",
+      "difficulty": "moderate"
+    },
+    {
+      "id": "B083",
+      "db_id": "financial",
+      "question": "How many male clients in 'Hl.m. Praha' district?",
+      "evidence": "District data appears in the A2; Male means that gender = 'M'",
+      "gold_sql": "SELECT COUNT(T1.client_id) FROM client AS T1 INNER JOIN district AS T2 ON T1.district_id = T2.district_id WHERE T1.gender = 'M' AND T2.A2 = 'Hl.m. Praha'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B084",
+      "db_id": "financial",
+      "question": "How many owner and disponent dispositions are there from account number 1 to account number 10?",
+      "evidence": "",
+      "gold_sql": "SELECT SUM(type = 'OWNER') , SUM(type = 'DISPONENT') FROM disp WHERE account_id BETWEEN 1 AND 10",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B085",
+      "db_id": "financial",
+      "question": "How many percent of 'Gold' cards were issued prior to 1998?",
+      "evidence": "Percent of Gold = [ count(type = 'gold' and issued date < 1998) / count(all cards)] * 100%",
+      "gold_sql": "SELECT CAST(SUM(type = 'gold' AND STRFTIME('%Y', issued) < '1998') AS REAL) * 100 / COUNT(card_id) FROM card",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B086",
+      "db_id": "financial",
+      "question": "Who are the female account holders who own credit cards and also have loans?",
+      "evidence": "Female refers to gender = 'F'",
+      "gold_sql": "SELECT T1.client_id FROM client AS T1 INNER JOIN disp AS T2 ON T1.client_id = T2.client_id INNER JOIN account AS T5 ON T2.account_id = T5.account_id INNER JOIN loan AS T3 ON T5.account_id = T3.account_id INNER JOIN card AS T4 ON T2.disp_id = T4.disp_id WHERE T1.gender = 'F'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B087",
+      "db_id": "financial",
+      "question": "What proportion of customers who have accounts at the Prague branch are female?",
+      "evidence": "Female refers to gender = 'F'; Percentage of female clients in Prague branch = count[female clients with accounts in Prague branch / count(clients with accounts in Prague branch)] * 100%; A3 may contain information about Prague",
+      "gold_sql": "SELECT CAST(SUM(T2.gender = 'F') AS REAL) / COUNT(T2.client_id) * 100 FROM district AS T1 INNER JOIN client AS T2 ON T1.district_id = T2.district_id WHERE T1.A3 = 'Prague'",
+      "difficulty": "moderate"
+    },
+    {
+      "id": "B088",
+      "db_id": "financial",
+      "question": "What is the gender of the oldest client who opened his/her account in the highest average salary branch?",
+      "evidence": "Earlier birthdate refers to older age; A11 refers to average salary",
+      "gold_sql": "SELECT T2.gender FROM district AS T1 INNER JOIN client AS T2 ON T1.district_id = T2.district_id ORDER BY T1.A11 DESC, T2.birth_date ASC LIMIT 1",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B089",
+      "db_id": "financial",
+      "question": "For the client who applied 98832 USD loan in 1996/1/3, when was his/her birthday?",
+      "evidence": "",
+      "gold_sql": "SELECT T4.birth_date FROM loan AS T1 INNER JOIN account AS T2 ON T1.account_id = T2.account_id INNER JOIN disp AS T3 ON T2.account_id = T3.account_id INNER JOIN client AS T4 ON T3.client_id = T4.client_id WHERE T1.date = '1996-01-03' AND T1.amount = 98832",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B090",
+      "db_id": "financial",
+      "question": "How many female customers have a junior credit card?",
+      "evidence": "Female refers to gender = 'F'",
+      "gold_sql": "SELECT COUNT(T1.client_id) FROM client AS T1 INNER JOIN disp AS T2 ON T1.client_id = T2.client_id INNER JOIN card AS T3 ON T2.disp_id = T3.disp_id WHERE T1.gender = 'F' AND T3.type = 'junior'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B091",
+      "db_id": "financial",
+      "question": "How many 'classic' cards are eligible for loan?",
+      "evidence": "when the account type = 'OWNER', it's eligible for loan",
+      "gold_sql": "SELECT COUNT(T1.card_id) FROM card AS T1 INNER JOIN disp AS T2 ON T1.disp_id = T2.disp_id WHERE T1.type = 'classic' AND T2.type = 'OWNER'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B092",
+      "db_id": "financial",
+      "question": "Name the account numbers of female clients who are oldest and have lowest average salary?",
+      "evidence": "Female refers to 'F' in the gender; A11 contains information about average salary",
+      "gold_sql": "SELECT T3.account_id FROM client AS T1 INNER JOIN district AS T2 ON T1.district_id = T2.district_id INNER JOIN account AS T3 ON T2.district_id = T3.district_id INNER JOIN disp AS T4 ON T1.client_id = T4.client_id AND T4.account_id = T3.account_id  WHERE T1.gender = 'F' ORDER BY T1.birth_date ASC, T2.A11 ASC LIMIT 1",
+      "difficulty": "moderate"
+    },
+    {
+      "id": "B093",
+      "db_id": "financial",
+      "question": "List out the no. of districts that have female average salary is more than 6000 but less than 10000?",
+      "evidence": "A11 refers to average salary; Female mapps to gender = 'F'",
+      "gold_sql": "SELECT COUNT(DISTINCT T2.district_id)  FROM client AS T1 INNER JOIN district AS T2 ON T1.district_id = T2.district_id WHERE T1.gender = 'F' AND T2.A11 BETWEEN 6000 AND 10000",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B094",
+      "db_id": "financial",
+      "question": "How many accounts have an owner disposition and request for a statement to be generated upon a transaction?",
+      "evidence": "Frequency = 'POPLATEK PO OBRATU' stands for issuance after transaction",
+      "gold_sql": "SELECT COUNT(T1.account_id) FROM account AS T1 INNER JOIN disp AS T2 ON T1.account_id = T2.account_id WHERE T2.type = 'OWNER' AND T1.frequency = 'POPLATEK PO OBRATU'",
+      "difficulty": "moderate"
+    },
+    {
+      "id": "B095",
+      "db_id": "financial",
+      "question": "For the female client who was born in 1976/1/29, which district did she opened her account?",
+      "evidence": "Female refers to gender = 'F'; A2 refers to district names",
+      "gold_sql": "SELECT T1.A2 FROM district AS T1 INNER JOIN client AS T2 ON T1.district_id = T2.district_id WHERE T2.birth_date = '1976-01-29' AND T2.gender = 'F'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B096",
+      "db_id": "financial",
+      "question": "List out the accounts who have the earliest trading date in 1995 ?",
+      "evidence": "",
+      "gold_sql": "SELECT account_id FROM trans WHERE STRFTIME('%Y', date) = '1995' ORDER BY date ASC LIMIT 1",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B097",
+      "db_id": "financial",
+      "question": "For the client whose loan was approved first in 1993/7/5, what is the increase rate of his/her account balance from 1993/3/22 to 1998/12/27?",
+      "evidence": "Increase rate of his/her account balance = [(balance of date A - balance of date B) / balance of Date B] * 100%",
+      "gold_sql": "SELECT CAST((SUM(IIF(T3.date = '1998-12-27', T3.balance, 0)) - SUM(IIF(T3.date = '1993-03-22', T3.balance, 0))) AS REAL) * 100 / SUM(IIF(T3.date = '1993-03-22', T3.balance, 0)) FROM loan AS T1 INNER JOIN account AS T2 ON T1.account_id = T2.account_id INNER JOIN trans AS T3 ON T3.account_id = T2.account_id WHERE T1.date = '1993-07-05'",
+      "difficulty": "challenging"
+    },
+    {
+      "id": "B098",
+      "db_id": "financial",
+      "question": "What percentage of clients who opened their accounts in the district with an average salary of over 10000 are women?",
+      "evidence": "Female refers to gender = 'F'; Woman and female are closed; Average salary can be found in A11",
+      "gold_sql": "SELECT CAST(SUM(T2.gender = 'F') AS REAL) * 100 / COUNT(T2.client_id) FROM district AS T1 INNER JOIN client AS T2 ON T1.district_id = T2.district_id WHERE T1.A11 > 10000",
+      "difficulty": "moderate"
+    },
+    {
+      "id": "B099",
+      "db_id": "financial",
+      "question": "How many accounts in Beroun were opened after 1996?",
+      "evidence": "",
+      "gold_sql": "SELECT COUNT(account_id) FROM account AS T1 INNER JOIN district AS T2 ON T1.district_id = T2.district_id WHERE STRFTIME('%Y', T1.date) > '1996' AND T2.A2 = 'Beroun'",
+      "difficulty": "simple"
+    },
+    {
+      "id": "B100",
+      "db_id": "financial",
+      "question": "The average unemployment ratio of 1995 and 1996, which one has higher percentage?",
+      "evidence": "A12 refers to unemploymant rate 1995; A13 refers to unemploymant rate 1996",
+      "gold_sql": "SELECT DISTINCT IIF(AVG(A13) > AVG(A12), '1996', '1995') FROM district",
+      "difficulty": "simple"
+    }
+  ]
+}

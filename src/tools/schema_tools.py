@@ -7,6 +7,11 @@ from ..db import connect_readonly
 from .base import ToolResult
 
 
+def _quote_ident(name: str) -> str:
+    """双引号包住标识符，兼容 BIRD 这类含空格/保留字的表名（如 order）。"""
+    return '"' + str(name).replace('"', '""') + '"'
+
+
 def list_tables(db_path: Path | str = DB_PATH) -> ToolResult:
     conn = connect_readonly(db_path)
     try:
@@ -25,7 +30,7 @@ def describe_table(table: str, db_path: Path | str = DB_PATH) -> ToolResult:
         return ToolResult(False, {}, f"表 {table} 不在白名单内", error="table_not_allowed")
     conn = connect_readonly(db_path)
     try:
-        rows = conn.execute(f"PRAGMA table_info({table})").fetchall()
+        rows = conn.execute(f"PRAGMA table_info({_quote_ident(table)})").fetchall()
         columns = [
             {
                 "name": r[1],
@@ -47,10 +52,10 @@ def schema_summary(db_path: Path | str = DB_PATH) -> str:
     try:
         lines = []
         for table in ALLOWED_TABLES:
-            cols = conn.execute(f"PRAGMA table_info({table})").fetchall()
+            cols = conn.execute(f"PRAGMA table_info({_quote_ident(table)})").fetchall()
             fks = {
                 row[3]: row[2]
-                for row in conn.execute(f"PRAGMA foreign_key_list({table})").fetchall()
+                for row in conn.execute(f"PRAGMA foreign_key_list({_quote_ident(table)})").fetchall()
             }
             parts = []
             for c in cols:
