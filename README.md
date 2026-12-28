@@ -24,7 +24,7 @@ chatbi-agent/
 ## 架构
 
 ```text
-CLI（单问 / 多轮交互，维护最近 2 轮 history）
+CLI（单问 / 多轮交互）或 MCP Host（stdio 调 src/mcp_server）
         │
         ▼
 Agent Loop（loop.py：Function Calling 循环、修复循环、停止条件）
@@ -38,6 +38,8 @@ Agent Loop（loop.py：Function Calling 循环、修复循环、停止条件）
         ▼
 SQLite（只读连接 + set_authorizer 白名单）
 ```
+
+MCP 入口（`src/mcp_server.py`）复用同一套工具与护栏，把能力暴露给其他 Agent 客户端。
 
 一次提问的流程：
 
@@ -64,7 +66,33 @@ python eval/run_retrieval_eval.py --verbose       # 规则检索评测（hit@k /
 python eval/run_eval.py --mode agent --questions eval/questions_holdout.json --runs 3   # holdout 10 题
 python scripts/check_gold.py eval/questions_holdout.json   # 校验 holdout 标准 SQL
 python eval/run_eval.py --mode agent --no-schema-in-prompt --runs 3   # 对照：用 list_tables/describe_table 查表
+python -m src.mcp_server                     # 启动 MCP server（stdio + JSON-RPC 2.0）
+python scripts/mcp_smoke.py                  # MCP 端到端冒烟（子进程走一遍协议）
 ```
+
+## MCP
+
+`python -m src.mcp_server` 用 stdio 暴露（只依赖标准库）：
+
+- **tools**：`search_rules`、`run_sql`（复用工具层与 SQL 护栏）
+- **resources**：`chatbi://schema`、`chatbi://rules/R00`–`R16`（rules.md 的 17 个规则块）
+- **prompts**：`ask_business_data`（参数 `question`，问数流程模板）
+
+Claude Desktop 等客户端配置示例（不依赖 cwd，用启动脚本）：
+
+```json
+{
+  "mcpServers": {
+    "chatbi": {
+      "command": "python",
+      "args": ["D:/code/Python/chatbi-agent/scripts/mcp_launch.py"]
+    }
+  }
+}
+```
+
+支持的方法：`initialize`、`ping`、`tools/list`、`tools/call`、`resources/list`、`resources/read`、`prompts/list`、`prompts/get`；
+`notifications/*` 通知不回包；未知方法返回 JSON-RPC `-32601`，工具执行失败返回 `isError=true`。
 
 ## 评测
 
@@ -73,7 +101,8 @@ python eval/run_eval.py --mode agent --no-schema-in-prompt --runs 3   # 对照�
 - 检索 `eval/RETRIEVAL_RESULTS.md`：30 题标注期望规则，BM25 hit@5 = 96.67%、full@5 = 86.67%、MRR 0.8222；top_k 维持 5
 - 成本 `eval/COST_RESULTS.md`：schema 摘要进 system prompt 已设为默认；3 次运行准确率仍 100%，平均步数 6.38 → 3.00（-53%），平均 token 7408.8 → 5217.8（-29.6%）
 - Holdout `eval/HOLDOUT_RESULTS.md`：10 道新题（不参与调参）3 次运行全部 10/10 = 100%，平均步数 3.10、平均 token 6166.8
-- 112 个单元测试通过；小样本（30 开发 + 10 holdout + 5 多轮），详见各结果文档
+- 130 个单元测试通过；小样本（30 开发 + 10 holdout + 5 多轮），详见各结果文档
+- MCP：stdio + JSON-RPC 2.0 暴露 tools / resources / prompts，`scripts/mcp_smoke.py` 端到端通过
 
 ## 边界
 
@@ -98,6 +127,7 @@ python eval/run_eval.py --mode agent --no-schema-in-prompt --runs 3   # 对照�
 - [x] D11b-3 成本实验：schema 摘要进 system prompt（`--schema-in-prompt`），步数 6.38 → 3.00、token 7408.8 → 5217.8、准确率不变（110 个单测通过，tag v0.12.0；已设为默认，tag v0.12.1）
 - [x] D11b-4 holdout 10 题：新增 H01-H10 不参与调参，3 次运行均 10/10 = 100%（112 个单测通过，tag v0.13.0）
 - [x] D11b-5 收尾：README 架构与流程（不录 demo，最小界面不做，tag v0.14.0）
+- [x] D12 MCP server：手写 stdio + JSON-RPC 2.0（tools / resources / prompts）+ 端到端冒烟（130 个单测通过，tag v0.15.0）
 
 ## Git 规范
 
