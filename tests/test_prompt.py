@@ -20,19 +20,19 @@ class BuildSystemPromptTest(unittest.TestCase):
         self.assertIn("search_rules", text)
         self.assertIn("当前业务基准日期：2026-12-01", text)
 
-    def test_agent_default_keeps_all_tools(self):
+    def test_agent_default_includes_schema(self):
         with tempfile.TemporaryDirectory() as tmp:
             agent = Agent(FakeLLM([]), trace_dir=tmp)
-            self.assertEqual(len(agent.tool_schemas), len(TOOL_SCHEMAS))
-            self.assertEqual(agent.system_prompt, SYSTEM_PROMPT)
-
-    def test_agent_with_schema_uses_trimmed_tools(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            agent = Agent(FakeLLM([]), include_schema=True, trace_dir=tmp)
             self.assertIn("数据库表结构", agent.system_prompt)
             self.assertIn("orders(order_id INTEGER PK", agent.system_prompt)
             names = [t["function"]["name"] for t in agent.tool_schemas]
             self.assertEqual(names, ["search_rules", "run_sql"])
+
+    def test_agent_without_schema_keeps_all_tools(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            agent = Agent(FakeLLM([]), include_schema=False, trace_dir=tmp)
+            self.assertEqual(agent.system_prompt, SYSTEM_PROMPT)
+            self.assertEqual(len(agent.tool_schemas), len(TOOL_SCHEMAS))
             self.assertEqual(len(TOOL_SCHEMAS_WITHOUT_SCHEMA), 2)
 
 
