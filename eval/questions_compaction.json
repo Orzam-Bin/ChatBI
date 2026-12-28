@@ -1,0 +1,62 @@
+[
+  {
+    "id": "C01",
+    "turns": [
+      "2026年10月各区域净销售额排名",
+      "2026年10月总净销售额是多少？",
+      "2026年10月的退款率是多少？",
+      "2026年10月的平均订单金额是多少？",
+      "截至2026年12月1日，最近90天内的活跃客户数是多少？",
+      "回到最开始那个问题，排名第一的那个，2025 年全年的净销售额是多少？"
+    ],
+    "final_gold_sql": "WITH top_region AS (SELECT r.region_name FROM orders o JOIN customers c ON o.customer_id = c.customer_id JOIN regions r ON c.region_id = r.region_id JOIN order_items oi ON o.order_id = oi.order_id WHERE o.status = 'completed' AND o.order_date BETWEEN '2026-10-01' AND '2026-10-31' GROUP BY r.region_name ORDER BY SUM(oi.quantity * oi.unit_price * (1 - oi.discount)) DESC, r.region_name ASC LIMIT 1) SELECT ROUND(SUM(oi.quantity * oi.unit_price * (1 - oi.discount)), 2) AS net_sales FROM orders o JOIN customers c ON o.customer_id = c.customer_id JOIN regions r ON c.region_id = r.region_id JOIN order_items oi ON o.order_id = oi.order_id WHERE o.status = 'completed' AND o.order_date BETWEEN '2025-01-01' AND '2025-12-31' AND r.region_name = (SELECT region_name FROM top_region)"
+  },
+  {
+    "id": "C02",
+    "turns": [
+      "2026年10月各品类的净销售额",
+      "2026年10月总净销售额是多少？",
+      "2026年10月的退款率是多少？",
+      "2026年10月的平均订单金额是多少？",
+      "截至2026年12月1日，最近90天内的活跃客户数是多少？",
+      "回到最开始那个问题，排第一的那个，2026 年 10 月的销量是多少？"
+    ],
+    "final_gold_sql": "WITH top_cat AS (SELECT p.category FROM orders o JOIN order_items oi ON o.order_id = oi.order_id JOIN products p ON oi.product_id = p.product_id WHERE o.status = 'completed' AND o.order_date BETWEEN '2026-10-01' AND '2026-10-31' GROUP BY p.category ORDER BY SUM(oi.quantity * oi.unit_price * (1 - oi.discount)) DESC, p.category ASC LIMIT 1) SELECT SUM(oi.quantity) AS total_qty FROM orders o JOIN order_items oi ON o.order_id = oi.order_id JOIN products p ON oi.product_id = p.product_id WHERE o.status = 'completed' AND o.order_date BETWEEN '2026-10-01' AND '2026-10-31' AND p.category = (SELECT category FROM top_cat)"
+  },
+  {
+    "id": "C03",
+    "turns": [
+      "2026年10月净销售额最高的5个客户",
+      "2026年10月总净销售额是多少？",
+      "2026年10月的退款率是多少？",
+      "2026年10月的平均订单金额是多少？",
+      "截至2026年12月1日，最近90天内的活跃客户数是多少？",
+      "回到最开始那个问题，排第一的那个，2026 年各月的净销售额分别是多少？"
+    ],
+    "final_gold_sql": "WITH top_customer AS (SELECT c.customer_id FROM orders o JOIN customers c ON o.customer_id = c.customer_id JOIN order_items oi ON o.order_id = oi.order_id WHERE o.status = 'completed' AND o.order_date BETWEEN '2026-10-01' AND '2026-10-31' GROUP BY c.customer_id, c.customer_name ORDER BY SUM(oi.quantity * oi.unit_price * (1 - oi.discount)) DESC, c.customer_name ASC LIMIT 1) SELECT substr(o.order_date, 1, 7) AS month, ROUND(SUM(oi.quantity * oi.unit_price * (1 - oi.discount)), 2) AS net_sales FROM orders o JOIN customers c ON o.customer_id = c.customer_id JOIN order_items oi ON o.order_id = oi.order_id WHERE o.status = 'completed' AND o.order_date BETWEEN '2026-01-01' AND '2026-12-31' AND c.customer_id = (SELECT customer_id FROM top_customer) GROUP BY substr(o.order_date, 1, 7) ORDER BY month ASC"
+  },
+  {
+    "id": "C04",
+    "turns": [
+      "2026年10月客单价最高的区域是哪个？",
+      "2026年10月总净销售额是多少？",
+      "2026年10月的退款率是多少？",
+      "2026年10月的平均订单金额是多少？",
+      "截至2026年12月1日，最近90天内的活跃客户数是多少？",
+      "回到最开始那个问题，排第一的那个，2026 年 10 月有多少个完成订单？"
+    ],
+    "final_gold_sql": "WITH top_region AS (SELECT r.region_name FROM orders o JOIN customers c ON o.customer_id = c.customer_id JOIN regions r ON c.region_id = r.region_id JOIN order_items oi ON o.order_id = oi.order_id WHERE o.status = 'completed' AND o.order_date BETWEEN '2026-10-01' AND '2026-10-31' GROUP BY r.region_name ORDER BY SUM(oi.quantity * oi.unit_price * (1 - oi.discount)) * 1.0 / COUNT(DISTINCT o.customer_id) DESC, r.region_name ASC LIMIT 1) SELECT COUNT(DISTINCT o.order_id) AS completed_orders FROM orders o JOIN customers c ON o.customer_id = c.customer_id JOIN regions r ON c.region_id = r.region_id WHERE o.status = 'completed' AND o.order_date BETWEEN '2026-10-01' AND '2026-10-31' AND r.region_name = (SELECT region_name FROM top_region)"
+  },
+  {
+    "id": "C05",
+    "turns": [
+      "2026年10月销量最高的品类是哪个？",
+      "2026年10月总净销售额是多少？",
+      "2026年10月的退款率是多少？",
+      "2026年10月的平均订单金额是多少？",
+      "截至2026年12月1日，最近90天内的活跃客户数是多少？",
+      "回到最开始那个问题，排第一的那个，2026 年 10 月的净销售额是多少？"
+    ],
+    "final_gold_sql": "WITH top_cat AS (SELECT p.category FROM orders o JOIN order_items oi ON o.order_id = oi.order_id JOIN products p ON oi.product_id = p.product_id WHERE o.status = 'completed' AND o.order_date BETWEEN '2026-10-01' AND '2026-10-31' GROUP BY p.category ORDER BY SUM(oi.quantity) DESC, p.category ASC LIMIT 1) SELECT ROUND(SUM(oi.quantity * oi.unit_price * (1 - oi.discount)), 2) AS net_sales FROM orders o JOIN order_items oi ON o.order_id = oi.order_id JOIN products p ON oi.product_id = p.product_id WHERE o.status = 'completed' AND o.order_date BETWEEN '2026-10-01' AND '2026-10-31' AND p.category = (SELECT category FROM top_cat)"
+  }
+]

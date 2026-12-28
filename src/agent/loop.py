@@ -20,6 +20,14 @@ from .prompt import build_system_prompt
 from .state import AgentResult, Step, Turn
 
 
+HISTORY_SUMMARY_PROMPT = """请把下面较早的多轮对话压缩成不超过 150 字的要点摘要，供后续追问参考。
+必须保留：用户问过的实体（区域/品类/客户/商品名等）、时间范围、指标口径、得到的结论和关键数字。
+不要编造，不要回答新问题。只输出摘要文本。
+
+较早的对话：
+{transcript}"""
+
+
 def _elapsed_ms(started: float) -> float:
     return round((time.perf_counter() - started) * 1000, 2)
 
@@ -53,6 +61,7 @@ class Agent:
         memory_write: bool = True,
         extra_context: str | None = None,
         system_prompt_override: str | None = None,
+        compact_history: bool = False,
     ):
         self.llm = llm
         self.max_steps = max_steps
@@ -69,6 +78,7 @@ class Agent:
         self.memory_top_k = memory_top_k
         self.memory_write = memory_write
         self.extra_context = extra_context
+        self.compact_history = compact_history
         schema_text = schema_summary() if include_schema else None
         self.system_prompt = build_system_prompt(schema_text, include_rules=rules_enabled)
         if system_prompt_override:
@@ -81,6 +91,24 @@ class Agent:
         if not rules_enabled:
             schemas = [t for t in schemas if t["function"]["name"] != "search_rules"]
         self.tool_schemas = schemas
+
+    def _summarize_history(self, turns: list[Turn]) -> tuple[str, int, int]:
+        """把较早的轮次压成要点摘要；失败时退回空串（等同只用滑动窗口）。"""
+        lines = []
+        for i, turn in enumerate(turns, start=1):
+            q = " ".join(turn.question.split())[:200]
+            a = " ".join((turn.answer or "").split())[:300]
+            lines.append(f"{i}. 问：{q}\n   答：{a}")
+        prompt = HISTORY_SUMMARY_PROMPT.format(transcript="\n".join(lines))
+        try:
+            response = self.llm.chat([{"role": "user", "content": prompt}], None)
+        except Exception:  # noqa: BLE001 - 摘要失败不影响主流程
+            return "", 0, 0
+        message = getattr(response, "message", None)
+        text = str(message.get("content") or "").strip() if isinstance(message, dict) else ""
+        pt = int(getattr(response, "prompt_tokens", 0) or 0)
+        ct = int(getattr(response, "completion_tokens", 0) or 0)
+        return text[:800], pt, ct
 
     def _history_messages(self, history: list[Turn]) -> list[dict[str, Any]]:
         """把最近几轮问答压成 user/assistant 消息放进上下文头部。
@@ -119,6 +147,17 @@ class Agent:
                 trace_path=str(trace.path),
             )
 
+        history_summary = ""
+        if self.compact_history and history and len(history) > self.max_history_turns:
+            older = history[: -self.max_history_turns] if self.max_history_turns > 0 else history
+            history_summary, sum_pt, sum_ct = self._summarize_history(older)
+            trace.log(
+                "compaction",
+                older_turns=len(older),
+                summary_chars=len(history_summary),
+                prompt_tokens=sum_pt,
+                completion_tokens=sum_ct,
+            )
         memory_examples = (
             self.memory.retrieve(question, top_k=self.memory_top_k) if self.memory is not None else []
         )
@@ -136,6 +175,12 @@ class Agent:
                 system_content.rstrip()
                 + "\n\n【补充信息（问题附带的外部知识，回答可参考）】\n"
                 + self.extra_context.strip()
+            )
+        if history_summary:
+            system_content = (
+                system_content.rstrip()
+                + "\n\n【较早对话的摘要（更早的轮次已压缩）】\n"
+                + history_summary
             )
         memory_block = format_memory_block(memory_examples)
         if memory_block:

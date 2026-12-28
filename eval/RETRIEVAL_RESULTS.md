@@ -8,6 +8,8 @@ python eval/run_retrieval_eval.py --method hybrid --ks 1,3,5
 python eval/run_retrieval_eval.py --method multi-query --ks 1,3,5
 python eval/run_retrieval_eval.py --method rerank --ks 1,3,5
 python eval/run_retrieval_eval.py --method multi-query+rerank --ks 1,3,5
+python eval/run_retrieval_eval.py --method embedding --ks 1,3,5        # 需要可选依赖 fastembed
+python eval/run_retrieval_eval.py --method hybrid-embed --ks 1,3,5
 ```
 
 ## 设计
@@ -26,6 +28,8 @@ python eval/run_retrieval_eval.py --method multi-query+rerank --ks 1,3,5
 | multi-query（LLM 改写 + RRF） | 73.33% | 96.67% | 100.00% | 63.33% | 83.33% | 0.8567 |
 | rerank（BM25 候选 10 → LLM 精排） | **96.67%** | 96.67% | 96.67% | **93.33%** | **93.33%** | **0.9667** |
 | multi-query + rerank | **96.67%** | **100.00%** | **100.00%** | **93.33%** | **93.33%** | **0.9778** |
+| embedding（bge-small-zh-v1.5 语义向量） | 83.33% | 93.33% | 96.67% | 46.67% | 63.33% | 0.8917 |
+| hybrid-embed（BM25 + 语义向量，RRF） | 83.33% | 96.67% | 100.00% | 63.33% | 86.67% | 0.9067 |
 
 （full@1 各方法在 26.67%–33.33%，略）
 
@@ -56,7 +60,9 @@ MRR 0.8222
 
 - **LLM 重排（rerank）是唯一全面变好的方法**：hit@1 66.67% → 96.67%，full@3 73.33% → 93.33%，MRR 0.8222 → 0.9667；`multi-query + rerank` 把 hit@3 / hit@5 拉到 100%、MRR 0.9778，但多一次改写调用，收益主要在 hit@3/hit@5
 - **multi-query 单独用**：hit@5 / MRR 变好（96.67% → 100%、0.8222 → 0.8567），但 full@3 掉到 63.33%（融合把 Top N、时间口径挤出去了），不单独采用
-- **hybrid（特征哈希向量）**：hit@1 / MRR 升高，但 full@3/full@5 下降（83.33% vs 86.67%），不值得；它仍是词面匹配，不是语义向量。DeepSeek 没有 embeddings 接口（探测 `/embeddings` 返回 404），本机没有 torch / sentence-transformers，真实语义向量检索暂不具备条件
+- **hybrid（特征哈希向量）**：hit@1 / MRR 升高，但 full@3/full@5 下降（83.33% vs 86.67%），不值得；它仍是词面匹配，不是语义向量
+- **真语义 embedding（bge-small-zh-v1.5，fastembed + onnxruntime）**：单独用 hit@1 83.33%、MRR 0.8917，但 full@3/full@5 掉到 46.67% / 63.33%；与 BM25 RRF 混合后 hit@5 100%、MRR 0.9067，full@3 仍只有 63.33%。都比不上 LLM 重排（hit@1 96.67%、full@3 93.33%、MRR 0.9667），所以默认仍 bm25；语义向量作为对照保留，装上 fastembed 即可复现（`HF_ENDPOINT=https://hf-mirror.com` 走镜像下载模型）
+- DeepSeek 没有 embeddings 接口（探测 `/embeddings` 返回 404）；语义向量用本地 onnx 模型 fastembed（无需 torch）
 - **默认仍用 bm25**：端到端准确率已到 100%，rerank 只多一次模型调用；`--rule-rerank` 开关可选
 - top-5 没覆盖的期望规则仍集中在 Top N / 占比 / 客单价定义（次要规则），与是否上 embedding 无关；当前语料 BM25 足够
 
