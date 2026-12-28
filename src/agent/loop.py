@@ -5,10 +5,11 @@ import time
 from pathlib import Path
 from typing import Any
 
-from ..config import HISTORY_MAX_ANSWER_CHARS, HISTORY_MAX_TURNS, RULES_TOP_K, TRACE_DIR
+from ..config import HISTORY_MAX_ANSWER_CHARS, HISTORY_MAX_TURNS, MEMORY_TOP_K, RULES_TOP_K, TRACE_DIR
 from ..guards.intent_guard import check_request
 from ..guards.verifier import VerifyResult, verify_answer
 from ..llm import LLM
+from ..memory import MemoryStore, format_memory_block
 from ..tools.base import ToolResult
 from ..tools.registry import TOOL_SCHEMAS, dispatch_tool
 from ..tools.rules_tool import search_rules_reranked
@@ -21,6 +22,16 @@ from .state import AgentResult, Step, Turn
 
 def _elapsed_ms(started: float) -> float:
     return round((time.perf_counter() - started) * 1000, 2)
+
+
+def _last_success_sql(steps: list[Step]) -> str:
+    for step in reversed(steps):
+        if step.tool == "run_sql" and step.ok:
+            args = step.args if isinstance(step.args, dict) else {}
+            sql = args.get("sql")
+            if isinstance(sql, str) and sql.strip():
+                return sql.strip()
+    return ""
 
 
 class Agent:
@@ -36,6 +47,10 @@ class Agent:
         verify_enabled: bool = True,
         rules_enabled: bool = True,
         rule_rerank: bool = False,
+        use_memory: bool = False,
+        memory_path: Path | str | None = None,
+        memory_top_k: int = MEMORY_TOP_K,
+        memory_write: bool = True,
     ):
         self.llm = llm
         self.max_steps = max_steps
@@ -47,6 +62,10 @@ class Agent:
         self.verify_enabled = verify_enabled
         self.rules_enabled = rules_enabled
         self.rule_rerank = rule_rerank
+        self.use_memory = use_memory
+        self.memory = MemoryStore(memory_path) if use_memory else None
+        self.memory_top_k = memory_top_k
+        self.memory_write = memory_write
         schema_text = schema_summary() if include_schema else None
         self.system_prompt = build_system_prompt(schema_text, include_rules=rules_enabled)
         schemas = list(TOOL_SCHEMAS)
@@ -95,7 +114,22 @@ class Agent:
                 trace_path=str(trace.path),
             )
 
-        messages: list[dict[str, Any]] = [{"role": "system", "content": self.system_prompt}]
+        memory_examples = (
+            self.memory.retrieve(question, top_k=self.memory_top_k) if self.memory is not None else []
+        )
+        if self.memory is not None:
+            trace.log(
+                "memory",
+                hits=[
+                    {"question": item["question"], "score": item["score"]}
+                    for item in memory_examples
+                ],
+            )
+        system_content = self.system_prompt
+        memory_block = format_memory_block(memory_examples)
+        if memory_block:
+            system_content = self.system_prompt.rstrip() + "\n\n" + memory_block
+        messages: list[dict[str, Any]] = [{"role": "system", "content": system_content}]
         messages.extend(self._history_messages(history or []))
         messages.append({"role": "user", "content": question})
         steps: list[Step] = []
@@ -155,6 +189,10 @@ class Agent:
                     best_answer = answer
                     best_sqls = list(sqls)
                 if verdict.ok:
+                    if self.memory is not None and self.memory_write:
+                        last_sql = _last_success_sql(steps)
+                        if last_sql:
+                            self.memory.add(question, last_sql)
                     trace.log("finish", status="success", steps=len(steps), repair_rounds=repair_rounds)
                     return AgentResult(
                         answer=answer,
