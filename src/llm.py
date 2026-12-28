@@ -4,17 +4,30 @@ from __future__ import annotations
 import copy
 import json
 import os
+import random
+import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Callable, Protocol
 
 from .config import ROOT
+
+RETRYABLE_STATUS = {408, 429, 500, 502, 503, 504}
 
 
 class LLMError(RuntimeError):
     pass
+
+
+class _ApiError(Exception):
+    """内部用：包一层 LLMError，并标记是否可重试。"""
+
+    def __init__(self, error: LLMError, retryable: bool):
+        super().__init__(str(error))
+        self.error = error
+        self.retryable = retryable
 
 
 def load_env_file(path: Path | str = ROOT / ".env") -> None:
@@ -38,6 +51,8 @@ class LLMResponse:
     message: dict[str, Any]
     prompt_tokens: int = 0
     completion_tokens: int = 0
+    prompt_cache_hit_tokens: int = 0
+    prompt_cache_miss_tokens: int = 0
 
 
 class LLM(Protocol):
@@ -51,6 +66,9 @@ class DeepSeekLLM:
         model: str = "deepseek-chat",
         base_url: str = "https://api.deepseek.com",
         timeout: int = 60,
+        max_attempts: int = 3,
+        backoff_base: float = 0.5,
+        sleep: Callable[[float], None] = time.sleep,
     ):
         load_env_file()
         self.api_key = api_key or os.environ.get("DEEPSEEK_API_KEY", "")
@@ -59,16 +77,16 @@ class DeepSeekLLM:
         self.model = model
         self.url = base_url.rstrip("/") + "/chat/completions"
         self.timeout = timeout
+        self.max_attempts = max(1, max_attempts)
+        self.backoff_base = backoff_base
+        self._sleep = sleep
 
-    def chat(self, messages: list[dict], tools: list[dict] | None = None) -> LLMResponse:
-        payload: dict[str, Any] = {
-            "model": self.model,
-            "messages": messages,
-            "temperature": 0,
-        }
-        if tools:
-            payload["tools"] = tools
-            payload["tool_choice"] = "auto"
+    def _backoff_delay(self, attempt: int) -> float:
+        """指数退避 + 抖动：0.5s、1s…（最多 8s 基数），再加 [0, base] 的随机抖动。"""
+        base = min(8.0, self.backoff_base * (2 ** (attempt - 1)))
+        return base + random.uniform(0, self.backoff_base)
+
+    def _post(self, payload: dict[str, Any]) -> str:
         request = urllib.request.Request(
             self.url,
             data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
@@ -80,12 +98,33 @@ class DeepSeekLLM:
         )
         try:
             with urllib.request.urlopen(request, timeout=self.timeout) as resp:
-                body = resp.read().decode("utf-8")
+                return resp.read().decode("utf-8")
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="replace")[:500]
-            raise LLMError(f"DeepSeek API 错误 {exc.code}: {detail}") from exc
-        except urllib.error.URLError as exc:
-            raise LLMError(f"DeepSeek API 请求失败: {exc.reason}") from exc
+            error = LLMError(f"DeepSeek API 错误 {exc.code}: {detail}")
+            raise _ApiError(error, retryable=exc.code in RETRYABLE_STATUS) from exc
+        except (urllib.error.URLError, TimeoutError) as exc:
+            reason = getattr(exc, "reason", exc)
+            raise _ApiError(LLMError(f"DeepSeek API 请求失败: {reason}"), retryable=True) from exc
+
+    def chat(self, messages: list[dict], tools: list[dict] | None = None) -> LLMResponse:
+        payload: dict[str, Any] = {
+            "model": self.model,
+            "messages": messages,
+            "temperature": 0,
+        }
+        if tools:
+            payload["tools"] = tools
+            payload["tool_choice"] = "auto"
+        body = ""
+        for attempt in range(1, self.max_attempts + 1):
+            try:
+                body = self._post(payload)
+                break
+            except _ApiError as exc:
+                if not exc.retryable or attempt >= self.max_attempts:
+                    raise exc.error from exc
+                self._sleep(self._backoff_delay(attempt))
 
         try:
             data = json.loads(body)
@@ -97,6 +136,8 @@ class DeepSeekLLM:
             message=message,
             prompt_tokens=int(usage.get("prompt_tokens", 0) or 0),
             completion_tokens=int(usage.get("completion_tokens", 0) or 0),
+            prompt_cache_hit_tokens=int(usage.get("prompt_cache_hit_tokens", 0) or 0),
+            prompt_cache_miss_tokens=int(usage.get("prompt_cache_miss_tokens", 0) or 0),
         )
 
 

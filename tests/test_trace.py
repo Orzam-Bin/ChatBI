@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 from src.agent.loop import Agent
-from src.llm import FakeLLM
+from src.llm import FakeLLM, LLMResponse
 from src.trace import TraceLogger
 
 
@@ -66,6 +66,40 @@ class AgentTraceTest(unittest.TestCase):
             self.assertIn("elapsed_ms", tool_event)
             finish = records[-1]
             self.assertEqual(finish["status"], "success")
+
+    def test_agent_logs_cache_tokens(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            llm = FakeLLM(
+                [
+                    LLMResponse(
+                        message={
+                            "role": "assistant",
+                            "content": "",
+                            "tool_calls": [
+                                tool_call("c1", "run_sql", {"sql": "SELECT COUNT(*) AS n FROM regions"})
+                            ],
+                        },
+                        prompt_tokens=100,
+                        completion_tokens=10,
+                        prompt_cache_hit_tokens=60,
+                        prompt_cache_miss_tokens=40,
+                    ),
+                    LLMResponse(
+                        message={"role": "assistant", "content": "共有 8 个区域。"},
+                        prompt_tokens=120,
+                        completion_tokens=8,
+                    ),
+                ]
+            )
+            result = Agent(llm, max_steps=3, trace_dir=tmp).run("有多少个区域？")
+            self.assertEqual(result.status, "success")
+            records = [
+                json.loads(line)
+                for line in Path(result.trace_path).read_text(encoding="utf-8").splitlines()
+            ]
+            first_llm = next(r for r in records if r["event"] == "llm_call")
+            self.assertEqual(first_llm["prompt_cache_hit_tokens"], 60)
+            self.assertEqual(first_llm["prompt_cache_miss_tokens"], 40)
 
 
 if __name__ == "__main__":

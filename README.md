@@ -68,7 +68,14 @@ python scripts/check_gold.py eval/questions_holdout.json   # 校验 holdout 标�
 python eval/run_eval.py --mode agent --no-schema-in-prompt --runs 3   # 对照：用 list_tables/describe_table 查表
 python -m src.mcp_server                     # 启动 MCP server（stdio + JSON-RPC 2.0）
 python scripts/mcp_smoke.py                  # MCP 端到端冒烟（子进程走一遍协议）
+python -m src.trace_summary --last 105       # Trace 汇总：步数/延迟/工具失败率/token/缓存
 ```
+
+## 可观测与可靠性
+
+- Trace 汇总 `src/trace_summary.py`：状态分布、步数 P50/P95、LLM 与工具延迟 P95、工具失败率、token、prompt cache 命中率、修复轮与 no_progress 次数
+- LLM 客户端重试：网络错误 / 超时 / 408 / 429 / 5xx 重试（默认最多 3 次，指数退避 + 抖动）；4xx 参数类错误不重试
+- usage 中的 `prompt_cache_hit_tokens` / `prompt_cache_miss_tokens` 写入 Trace，用来验证静态前缀的缓存命中
 
 ## MCP
 
@@ -101,7 +108,7 @@ Claude Desktop 等客户端配置示例（不依赖 cwd，用启动脚本）：
 - 检索 `eval/RETRIEVAL_RESULTS.md`：30 题标注期望规则，BM25 hit@5 = 96.67%、full@5 = 86.67%、MRR 0.8222；top_k 维持 5
 - 成本 `eval/COST_RESULTS.md`：schema 摘要进 system prompt 已设为默认；3 次运行准确率仍 100%，平均步数 6.38 → 3.00（-53%），平均 token 7408.8 → 5217.8（-29.6%）
 - Holdout `eval/HOLDOUT_RESULTS.md`：10 道新题（不参与调参）3 次运行全部 10/10 = 100%，平均步数 3.10、平均 token 6166.8
-- 130 个单元测试通过；小样本（30 开发 + 10 holdout + 5 多轮），详见各结果文档
+- 140 个单元测试通过；小样本（30 开发 + 10 holdout + 5 多轮），详见各结果文档
 - MCP：stdio + JSON-RPC 2.0 暴露 tools / resources / prompts，`scripts/mcp_smoke.py` 端到端通过
 
 ## 边界
@@ -128,6 +135,7 @@ Claude Desktop 等客户端配置示例（不依赖 cwd，用启动脚本）：
 - [x] D11b-4 holdout 10 题：新增 H01-H10 不参与调参，3 次运行均 10/10 = 100%（112 个单测通过，tag v0.13.0）
 - [x] D11b-5 收尾：README 架构与流程（不录 demo，最小界面不做，tag v0.14.0）
 - [x] D12 MCP server：手写 stdio + JSON-RPC 2.0（tools / resources / prompts）+ 端到端冒烟（130 个单测通过，tag v0.15.0）
+- [x] D13a 可观测与可靠性：trace 汇总（步数/延迟/工具失败率/token/缓存）+ LLM 重试退避 + cache token 写入 Trace（140 个单测通过，tag v0.16.0）
 
 ## Git 规范
 
