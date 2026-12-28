@@ -4,6 +4,8 @@ __pycache__/
 .env
 data/*.db
 data/memory.jsonl
+data/bird/
 eval/_memory*.jsonl
+eval/_bird*.jsonl
 traces/
 *.log
