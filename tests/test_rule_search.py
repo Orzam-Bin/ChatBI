@@ -29,6 +29,16 @@ class RulesIndexTest(unittest.TestCase):
         self.assertTrue(any("退款率" in t for t in titles))
         self.assertGreaterEqual(len(chunks), 16)
 
+    def test_chunk_ids_unique_and_ordered(self):
+        chunks = load_rules()
+        ids = [c.id for c in chunks]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertEqual(ids[0], "R00")
+        self.assertEqual(ids[1], "R01")
+        self.assertIn("金额", chunks[1].title)
+        self.assertEqual(chunks[2].id, "R02")
+        self.assertIn("销售额", chunks[2].title)
+
     def test_search_gmv(self):
         res = self.index.search("GMV 怎么算", top_k=3)
         self.assertTrue(res)
