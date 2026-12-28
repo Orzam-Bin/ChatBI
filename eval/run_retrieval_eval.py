@@ -122,12 +122,39 @@ def print_summary(summary: dict[str, Any], title_by_id: dict[str, str]) -> None:
             print("  " + line)
 
 
+def _build_index(method: str, chunks: list[Any]) -> Any:
+    base = RulesIndex(chunks)
+    if method == "bm25":
+        return base
+    if method == "hybrid":
+        from src.retrieval.advanced import HybridIndex
+
+        return HybridIndex(base)
+    from src.llm import DeepSeekLLM
+    from src.retrieval.advanced import MultiQueryIndex, RerankIndex
+
+    llm = DeepSeekLLM()
+    if method == "multi-query":
+        return MultiQueryIndex(base, llm)
+    if method == "rerank":
+        return RerankIndex(base, llm)
+    if method == "multi-query+rerank":
+        return RerankIndex(MultiQueryIndex(base, llm), llm)
+    raise ValueError(f"未知 method: {method}")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="规则检索评测")
     parser.add_argument("--verbose", action="store_true", help="逐题打印名次和 top-1")
     parser.add_argument("--labels", default=str(LABELS_PATH))
     parser.add_argument("--questions", default=str(QUESTIONS_PATH))
     parser.add_argument("--ks", default="1,3,5", help="命中率考察的 k 列表，逗号分隔，如 1,3,5,6,7")
+    parser.add_argument(
+        "--method",
+        choices=["bm25", "multi-query", "hybrid", "rerank", "multi-query+rerank"],
+        default="bm25",
+        help="检索方法：bm25 基线 / multi-query 查询改写 / rerank LLM 重排 / hybrid 混合",
+    )
     args = parser.parse_args(argv)
 
     ks = tuple(int(x) for x in args.ks.split(",") if x.strip())
@@ -135,7 +162,8 @@ def main(argv: list[str] | None = None) -> int:
     labels = load_labels(args.labels)
     chunks = load_rules()
     title_by_id = {c.id: c.title for c in chunks}
-    index = RulesIndex(chunks)
+    index = _build_index(args.method, chunks)
+    print(f"method={args.method}")
     summary = evaluate_retrieval(index, questions, labels, ks=ks)
 
     if args.verbose:
