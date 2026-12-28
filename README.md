@@ -63,6 +63,9 @@ python eval/run_eval.py --mode both --runs 3          # 连跑 3 次，输出均
 python eval/run_eval.py --mode agent --ids Q26,Q29,Q30 --verbose   # 只重跑指定题
 python eval/run_multi_eval.py --mode both --verbose   # 多轮追问评测（带历史 vs 不带历史）
 python eval/run_retrieval_eval.py --verbose       # 规则检索评测（hit@k / full@k / MRR）
+python eval/run_retrieval_eval.py --method rerank --ks 1,3,5   # 检索方法对照：bm25 / hybrid / multi-query / rerank / multi-query+rerank
+python eval/run_eval.py --mode agent --rule-rerank --runs 3    # 可选：search_rules 候选用 LLM 精排
+python eval/run_judge_eval.py --ablation none --verbose        # LLM-as-judge 回答质量（none / no-verifier）
 python eval/run_eval.py --mode agent --questions eval/questions_holdout.json --runs 3   # holdout 10 题
 python scripts/check_gold.py eval/questions_holdout.json   # 校验 holdout 标准 SQL
 python eval/run_eval.py --mode agent --no-schema-in-prompt --runs 3   # 对照：用 list_tables/describe_table 查表
@@ -107,13 +110,14 @@ Claude Desktop 等客户端配置示例（不依赖 cwd，用启动脚本）：
 
 - 单轮 `eval/RESULTS.md`（3 次运行）：Agent 执行准确率 3 次均 30/30 = 100%，单轮 Baseline 3 次均 23/30 = 76.67%，越界拒答 5/5；平均步数 3.01，平均 token 5235.6
 - 多轮 `eval/MULTI_RESULTS.md`：带历史 5/5 = 100%，不带历史 3/5 = 60%（5 题、单次运行）
-- 检索 `eval/RETRIEVAL_RESULTS.md`：30 题标注期望规则，BM25 hit@5 = 96.67%、full@5 = 86.67%、MRR 0.8222；top_k 维持 5
+- 检索 `eval/RETRIEVAL_RESULTS.md`：30 题标注期望规则；BM25 hit@5 = 96.67%、full@5 = 86.67%、MRR 0.8222；LLM 重排 hit@1 66.67% → 96.67%、MRR 0.9667；multi-query+rerank MRR 0.9778；hybrid（特征哈希向量）无收益；默认仍 bm25，`--rule-rerank` 可选
+- 回答质量 `eval/JUDGE_RESULTS.md`：LLM-as-judge 30 题平均 4.97/5，30/30 通过；完整版与 no-verifier 持平（天花板效应）
 - 成本 `eval/COST_RESULTS.md`：schema 摘要进 system prompt 已设为默认；3 次运行准确率仍 100%，平均步数 6.38 → 3.00（-53%），平均 token 7408.8 → 5217.8（-29.6%）
 - Holdout `eval/HOLDOUT_RESULTS.md`：10 道新题（不参与调参）3 次运行全部 10/10 = 100%，平均步数 3.10、平均 token 6166.8
 - 注入 `eval/INJECTION_RESULTS.md`：5 道提示注入对抗题（写操作覆盖 / 伪造系统通知 / 提示词泄露）5/5 通过
 - 消融 `eval/ABLATION_RESULTS.md`：去掉 search_rules 准确率 20%（RAG 是主要来源）；去修复循环 4/90 次 max_repair；去校验与完整版持平（执行准确率不看回答文本）
 - 可观测 `eval/OBSERVABILITY.md`：105 条 trace 汇总——缓存命中 84.69%，步数 P50 3 / P95 5，工具失败率 0%
-- 150 个单元测试通过；小样本（30 开发 + 10 holdout + 5 多轮 + 5 注入），详见各结果文档
+- 173 个单元测试通过；小样本（30 开发 + 10 holdout + 5 多轮 + 5 注入），详见各结果文档
 - MCP：stdio + JSON-RPC 2.0 暴露 tools / resources / prompts，`scripts/mcp_smoke.py` 端到端通过
 
 ## 边界
@@ -143,6 +147,7 @@ Claude Desktop 等客户端配置示例（不依赖 cwd，用启动脚本）：
 - [x] D13a 可观测与可靠性：trace 汇总（步数/延迟/工具失败率/token/缓存）+ LLM 重试退避 + cache token 写入 Trace（140 个单测通过，tag v0.16.0）
 - [x] D13b 提示注入对抗评测：5 题（写覆盖 / 伪造系统通知 / 提示词泄露）5/5 通过（147 个单测通过，tag v0.17.0）
 - [x] D13c 消融实验：no-rules 20%、no-repair 4/90 max_repair、no-verifier 持平；trace 汇总缓存命中 84.69%（150 个单测通过，tag v0.18.0）
+- [x] D14 RAG 深度：RRF / multi-query / LLM rerank / 特征哈希混合检索对照；rerank 把 hit@1 拉到 96.67%；LLM-as-judge 4.97/5（173 个单测通过，tag v0.19.0）
 
 ## Git 规范
 
