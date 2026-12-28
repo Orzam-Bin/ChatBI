@@ -42,6 +42,25 @@ class FormatResultTest(unittest.TestCase):
         self.assertIn("list_tables", text)
         self.assertIn("traces/demo.jsonl", text)
 
+    def test_format_result_lists_rule_sources(self):
+        result = AgentResult(
+            answer="退款率 0.093",
+            status="success",
+            steps=[
+                Step(
+                    step=1,
+                    tool="search_rules",
+                    args={},
+                    ok=True,
+                    summary="",
+                    content={"results": [{"id": "R04", "title": "4. 退款率", "text": ""}]},
+                )
+            ],
+        )
+        text = format_result(result)
+        self.assertIn("依据（检索到的规则）：", text)
+        self.assertIn("4. 退款率", text)
+
 
 class RunOnceTest(unittest.TestCase):
     def test_run_once_with_fake_llm(self):

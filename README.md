@@ -33,6 +33,8 @@ Agent Loop（loop.py：Function Calling 循环、修复循环、停止条件）
    │                 schema_summary 默认进 system prompt；list_tables/describe_table 可回退
    ├── 护栏层 guards/：SQL 只读 + 白名单 + 超时 + 行数上限；回答校验 verifier
    ├── 检索层 retrieval/：中文 bigram 的 BM25（RULES_TOP_K = 5）
+   ├── 长期记忆 memory.py：成功问答（问题, SQL）→ data/memory.jsonl；
+   │                     新问题检索相似历史 SQL（BM25 × 时间衰减）注入 system prompt 尾部
    └── Trace trace.py：JSONL 记录每步工具、参数、结果摘要、token
         │
         ▼
@@ -44,11 +46,12 @@ MCP 入口（`src/mcp_server.py`）复用同一套工具与护栏，把能力暴
 一次提问的流程：
 
 1. `intent_guard` 判断是否为越界 / 写请求，越界直接拒答
-2. system prompt = 角色 + 规则 + 紧凑 schema 摘要；拼上最近 2 轮 history 和当前问题
+2. system prompt = 角色 + 规则 + 紧凑 schema 摘要（+ 历史相似问题的 SQL 参考，启用记忆时放末尾动态段）；拼上最近 2 轮 history 和当前问题
 3. 模型决定调工具或回答：`search_rules` 查口径 → `run_sql` 只读执行
    - SQL 报错、空结果、回答校验不过 → 带反馈修正（最多 3 轮）
    - 重复 SQL 先提示后熔断，同一错误两次熔断，步数上限 8
-4. 通过 `verifier` 后返回回答；全过程写 JSONL Trace
+4. 通过 `verifier` 后返回回答；成功的问答写入长期记忆；全过程写 JSONL Trace
+   - CLI 输出会附「依据（检索到的规则）」与 SQL：来自工具结果，不靠模型自觉引用
 
 ## 常用命令
 
@@ -56,8 +59,11 @@ MCP 入口（`src/mcp_server.py`）复用同一套工具与护栏，把能力暴
 python scripts/init_db.py                    # 重建示例库
 python scripts/check_gold.py                 # 校验 30 道标准 SQL
 python -m unittest discover -s tests -t .    # 跑单元测试
-python -m src.cli                            # 交互模式
+python -m src.cli                            # 交互模式（默认开长期记忆；--no-memory 关闭）
 python -m src.cli -q "2026年10月总净销售额是多少？"   # 只问一个问题
+python -m src.memory stats                   # 长期记忆管理：stats / list / clear
+python eval/run_memory_eval.py --build       # 用开发题构建记忆（历史成功问答）
+python eval/run_memory_eval.py --runs 3      # holdout 10 题：带记忆 vs 不带记忆
 python eval/run_eval.py --mode both --verbose         # 全量评测（Agent + Baseline）
 python eval/run_eval.py --mode both --runs 3          # 连跑 3 次，输出均值/最低/最高与波动题
 python eval/run_eval.py --mode agent --ids Q26,Q29,Q30 --verbose   # 只重跑指定题
@@ -117,7 +123,9 @@ Claude Desktop 等客户端配置示例（不依赖 cwd，用启动脚本）：
 - 注入 `eval/INJECTION_RESULTS.md`：5 道提示注入对抗题（写操作覆盖 / 伪造系统通知 / 提示词泄露）5/5 通过
 - 消融 `eval/ABLATION_RESULTS.md`：去掉 search_rules 准确率 20%（RAG 是主要来源）；去修复循环 4/90 次 max_repair；去校验与完整版持平（执行准确率不看回答文本）
 - 可观测 `eval/OBSERVABILITY.md`：105 条 trace 汇总——缓存命中 84.69%，步数 P50 3 / P95 5，工具失败率 0%
-- 173 个单元测试通过；小样本（30 开发 + 10 holdout + 5 多轮 + 5 注入），详见各结果文档
+- 长期记忆 `eval/MEMORY_RESULTS.md`：开发题成功问答建记忆，holdout 10 题命中 10/10；带记忆 3 次均 100%，步数 3.23 → 1.77（-45%）、token 6375.7 → 3576.0（-44%）
+- 引用溯源：CLI 输出附「依据（检索到的规则）」与 SQL，来自工具结果（不是模型自述）
+- 182 个单元测试通过；小样本（30 开发 + 10 holdout + 5 多轮 + 5 注入），详见各结果文档
 - MCP：stdio + JSON-RPC 2.0 暴露 tools / resources / prompts，`scripts/mcp_smoke.py` 端到端通过
 
 ## 边界
@@ -148,6 +156,7 @@ Claude Desktop 等客户端配置示例（不依赖 cwd，用启动脚本）：
 - [x] D13b 提示注入对抗评测：5 题（写覆盖 / 伪造系统通知 / 提示词泄露）5/5 通过（147 个单测通过，tag v0.17.0）
 - [x] D13c 消融实验：no-rules 20%、no-repair 4/90 max_repair、no-verifier 持平；trace 汇总缓存命中 84.69%（150 个单测通过，tag v0.18.0）
 - [x] D14 RAG 深度：RRF / multi-query / LLM rerank / 特征哈希混合检索对照；rerank 把 hit@1 拉到 96.67%；LLM-as-judge 4.97/5（173 个单测通过，tag v0.19.0）
+- [x] D15 长期记忆 + 引用溯源：成功问答→memory.jsonl，相似历史 SQL + 时间衰减注入 prompt；holdout 步数 -45%、token -44%；CLI 输出规则依据（182 个单测通过，tag v0.20.0）
 
 ## Git 规范
 

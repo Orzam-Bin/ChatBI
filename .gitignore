@@ -3,5 +3,7 @@ __pycache__/
 .venv/
 .env
 data/*.db
+data/memory.jsonl
+eval/_memory*.jsonl
 traces/
 *.log
