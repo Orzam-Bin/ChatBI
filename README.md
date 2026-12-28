@@ -7,8 +7,8 @@
 - Python 3.14
 - SQLite
 - LLM：DeepSeek API（Function Calling）
-- 检索：BM25
-- 接口：FastAPI + SSE（后期）
+- 检索：BM25（中文 bigram）
+- 测试：unittest（FakeLLM 离线可测）
 
 ## 目录
 
@@ -20,6 +20,33 @@ chatbi-agent/
 ├── src/         # Agent、工具、护栏、Trace
 └── README.md
 ```
+
+## 架构
+
+```text
+CLI（单问 / 多轮交互，维护最近 2 轮 history）
+        │
+        ▼
+Agent Loop（loop.py：Function Calling 循环、修复循环、停止条件）
+   ├── 请求护栏 intent_guard：写请求 / 无关请求直接拒答
+   ├── 工具层 tools/：search_rules（BM25 规则检索）、run_sql、export
+   │                 schema_summary 默认进 system prompt；list_tables/describe_table 可回退
+   ├── 护栏层 guards/：SQL 只读 + 白名单 + 超时 + 行数上限；回答校验 verifier
+   ├── 检索层 retrieval/：中文 bigram 的 BM25（RULES_TOP_K = 5）
+   └── Trace trace.py：JSONL 记录每步工具、参数、结果摘要、token
+        │
+        ▼
+SQLite（只读连接 + set_authorizer 白名单）
+```
+
+一次提问的流程：
+
+1. `intent_guard` 判断是否为越界 / 写请求，越界直接拒答
+2. system prompt = 角色 + 规则 + 紧凑 schema 摘要；拼上最近 2 轮 history 和当前问题
+3. 模型决定调工具或回答：`search_rules` 查口径 → `run_sql` 只读执行
+   - SQL 报错、空结果、回答校验不过 → 带反馈修正（最多 3 轮）
+   - 重复 SQL 先提示后熔断，同一错误两次熔断，步数上限 8
+4. 通过 `verifier` 后返回回答；全过程写 JSONL Trace
 
 ## 常用命令
 
@@ -70,7 +97,7 @@ python eval/run_eval.py --mode agent --no-schema-in-prompt --runs 3   # 对照�
 - [x] D11b-2 检索评测：30 题标注期望规则，hit@5 = 96.67%、full@5 = 86.67%，top_k 维持 5、暂不上 embedding（105 个单测通过，tag v0.11.0）
 - [x] D11b-3 成本实验：schema 摘要进 system prompt（`--schema-in-prompt`），步数 6.38 → 3.00、token 7408.8 → 5217.8、准确率不变（110 个单测通过，tag v0.12.0；已设为默认，tag v0.12.1）
 - [x] D11b-4 holdout 10 题：新增 H01-H10 不参与调参，3 次运行均 10/10 = 100%（112 个单测通过，tag v0.13.0）
-- [ ] D11b 多次运行 + README/录屏 + 最小界面（可选）
+- [x] D11b-5 收尾：README 架构与流程（不录 demo，最小界面不做，tag v0.14.0）
 
 ## Git 规范
 
@@ -86,4 +113,4 @@ python eval/run_eval.py --mode agent --no-schema-in-prompt --runs 3   # 对照�
 - 不提交：`.env`、`data/*.db`、`__pycache__`（已写入 `.gitignore`）
 - 暂不上传 GitHub，本地仓库即可
 
-详细设计见 Obsidian：`02-项目/实习/面试/项目/ChatBI Agent-详细设计.md`
+详细设计见 Obsidian：`02-项目/实习/面试/项目/ChatBI Agent/详细设计.md`
