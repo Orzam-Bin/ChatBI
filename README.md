@@ -68,6 +68,7 @@ python eval/run_memory_eval.py --build       # 用开发题构建记忆（历史
 python eval/run_memory_eval.py --runs 3      # holdout 10 题：带记忆 vs 不带记忆
 python eval/run_eval.py --mode both --verbose         # 全量评测（Agent + Baseline）
 python eval/run_eval.py --mode both --runs 3          # 连跑 3 次，输出均值/最低/最高与波动题
+CHATBI_MODEL=deepseek-flash python eval/run_eval.py --mode agent --runs 3   # 切模型：deepseek-chat（默认）/ deepseek-flash / deepseek-v4-pro
 python eval/run_eval.py --mode agent --ids Q26,Q29,Q30 --verbose   # 只重跑指定题
 python eval/run_multi_eval.py --mode both --verbose   # 多轮追问评测（带历史 vs 不带历史）
 python eval/run_compaction_eval.py --runs 3 --verbose  # 上下文压缩评测（窗口 vs 摘要压缩）
@@ -132,8 +133,9 @@ Claude Desktop 等客户端配置示例（不依赖 cwd，用启动脚本）：
 - 可观测 `eval/OBSERVABILITY.md`：105 条 trace 汇总——缓存命中 84.69%，步数 P50 3 / P95 5，工具失败率 0%
 - 长期记忆 `eval/MEMORY_RESULTS.md`：开发题成功问答建记忆，holdout 10 题命中 10/10；带记忆 3 次均 100%，步数 3.23 → 1.77（-45%）、token 6375.7 → 3576.0（-44%）
 - 外部基准 `eval/BIRD_RESULTS.md`：BIRD dev 11 库 × 150 题分层子集（simple 50/moderate 55/challenging 45，严格比对，3 次运行）——单轮基线 49.56%，通用 prompt agent 52.44%，ChatBI 默认 prompt 30.67%（失败归因：14/20 是多列/占比格式与基准口径冲突）；跑外部集挖出保留字表名转义、200 行截断两个 bug
+- 多模型 `eval/MODEL_RESULTS.md`：同一 key 下 deepseek-chat（默认）主集 100%、deepseek-flash 94.45%、deepseek-v4-pro 93.33%；holdout 100% / 96.67% / 90%；flash 比 v4-pro 便宜约 3.9 倍、快约 3 倍；v4-pro 延迟 P50 3.6s / P95 12s；两新模型 Q26 0/3（gold 多一列，排除后 flash 97.70% / v4-pro 98.85%）
 - 引用溯源：CLI 输出附「依据（检索到的规则）」与 SQL，来自工具结果（不是模型自述）
-- 201 个单元测试通过；小样本（30 开发 + 10 holdout + 5 多轮 + 5 注入 + BIRD 150 公开题），详见各结果文档
+- 204 个单元测试通过；小样本（30 开发 + 10 holdout + 5 多轮 + 5 注入 + BIRD 150 公开题），详见各结果文档
 - MCP：stdio + JSON-RPC 2.0 暴露 tools / resources / prompts，`scripts/mcp_smoke.py` 端到端通过
 
 ## 边界
@@ -173,6 +175,7 @@ Claude Desktop 等客户端配置示例（不依赖 cwd，用启动脚本）：
 - [x] D18 真语义 embedding 对照：fastembed + bge-small-zh-v1.5——embedding-only hit@1 83.33% / MRR 0.8917；BM25+embedding 混合 hit@5 100% / MRR 0.9067 但 full@3 63.33%，仍不如 LLM 重排；默认仍 bm25（197 个单测，tag v0.23.0）
 - [x] D19 上下文压缩：超过窗口的较早轮次 LLM 摘要（≤150 字）放 system prompt，失败退回窗口；6 轮评测窗口 6.67% → 压缩 73.33%（198→201 单测，tag v0.24.0）
 - [x] D20 回归验收：scripts/verify_offline.py（单测 + gold SQL + 评测集结构 + 检索基线阈值，不调 API）+ GitHub Actions 工作流（201 个单测，tag v0.25.0）
+- [x] D21 多模型对比：deepseek-chat（默认）/ deepseek-flash / deepseek-v4-pro，`CHATBI_MODEL` 切换，主集 + holdout 各 3 次；Q26 badcase 记录（204 个单测，tag v0.26.0）
 
 ## Git 规范
 
