@@ -167,6 +167,7 @@ Claude Desktop 等客户端配置示例（不依赖 cwd，用启动脚本）：
 - [x] D15 长期记忆 + 引用溯源：成功问答→memory.jsonl，相似历史 SQL + 时间衰减注入 prompt；holdout 步数 -45%、token -44%；CLI 输出规则依据（182 个单测通过，tag v0.20.0）
 - [x] D16 外部基准 BIRD：dev 5 库 × 20 题子集（严格比对）单轮 60% / 通用 prompt agent 59% / 默认 prompt 44%；修复保留字表名转义（194 个单测通过，tag v0.21.0）
 - [x] D17 BIRD 扩到 11 库 150 题分层（50/55/45）× 3 次运行：基线 49.56% / 通用 prompt agent 52.44% / 默认 prompt 30.67%（tag v0.22.0）
+- [x] D18 真语义 embedding 对照：fastembed + bge-small-zh-v1.5——embedding-only hit@1 83.33% / MRR 0.8917；BM25+embedding 混合 hit@5 100% / MRR 0.9067 但 full@3 63.33%，仍不如 LLM 重排；默认仍 bm25（197 个单测，tag v0.23.0）
 
 ## Git 规范
 
