@@ -21,6 +21,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 from typing import Any
 
@@ -72,9 +73,15 @@ def strict_match(gold: list[list[Any]] | None, pred: list[list[Any]] | None) -> 
     return g == p
 
 
-def _run_sql_raw(db_path: Path, sql: str) -> list[list[Any]] | None:
+def _run_sql_raw(db_path: Path, sql: str, timeout_s: float = 5.0) -> list[list[Any]] | None:
     conn = sqlite3.connect(f"file:{db_path.resolve().as_posix()}?mode=ro", uri=True)
+    deadline = time.monotonic() + timeout_s
+
+    def _progress() -> int:
+        return 1 if time.monotonic() > deadline else 0
+
     try:
+        conn.set_progress_handler(_progress, 10000)
         rows = conn.execute(sql).fetchmany(501)
         return [list(row) for row in rows]
     except sqlite3.Error:
@@ -220,6 +227,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--subset", default=str(SUBSET_PATH))
     parser.add_argument("--dbs-dir", default=str(DBS_DIR))
     parser.add_argument("--limit", type=int, default=None)
+    parser.add_argument("--runs", type=int, default=1, help="重复运行次数，多跑输出均值/最低/最高")
     parser.add_argument("--db-id", default=None)
     parser.add_argument("--db-path", default=None)
     parser.add_argument("--questions-file", default=None)
@@ -244,41 +252,63 @@ def main(argv: list[str] | None = None) -> int:
     for q in questions:
         by_db.setdefault(q["db_id"], []).append(q)
 
-    all_results: dict[str, list[dict]] = {mode: [] for mode in modes}
+    runs = max(1, args.runs)
+    all_results: dict[str, list[list[dict]]] = {mode: [[] for _ in range(runs)] for mode in modes}
     with tempfile.TemporaryDirectory() as tmp:
         tmp_dir = Path(tmp)
-        for db_id, db_questions in by_db.items():
-            db_path = Path(args.dbs_dir) / db_id / f"{db_id}.sqlite"
-            if not db_path.exists():
-                print(f"跳过 {db_id}: 找不到 {db_path}")
-                continue
-            for mode in modes:
-                rows = _run_worker(mode, db_id, db_path, db_questions, tmp_dir)
-                all_results[mode].extend(rows)
-                print(f"[{mode}] {db_id}: {sum(1 for r in rows if r['correct'])}/{len(rows)}", flush=True)
+        for run_idx in range(runs):
+            if runs > 1:
+                print(f"\n--- 第 {run_idx + 1}/{runs} 轮 ---", flush=True)
+            for db_id, db_questions in by_db.items():
+                db_path = Path(args.dbs_dir) / db_id / f"{db_id}.sqlite"
+                if not db_path.exists():
+                    print(f"跳过 {db_id}: 找不到 {db_path}")
+                    continue
+                for mode in modes:
+                    rows = _run_worker(mode, db_id, db_path, db_questions, tmp_dir)
+                    for row in rows:
+                        row["run"] = run_idx + 1
+                    all_results[mode][run_idx].extend(rows)
+                    print(
+                        f"[{mode}] {db_id}: {sum(1 for r in rows if r['correct'])}/{len(rows)}",
+                        flush=True,
+                    )
 
     difficulty = {q["id"]: q.get("difficulty") for q in questions}
     for mode in modes:
-        rows = all_results[mode]
-        if not rows:
+        per_run = all_results[mode]
+        flat = [r for run in per_run for r in run]
+        if not flat:
             continue
-        total = len(rows)
-        correct = sum(1 for r in rows if r["correct"])
-        steps = [r.get("steps", 0) for r in rows if "steps" in r]
-        tokens = [r.get("tokens", 0) for r in rows]
-        print(f"\n== BIRD 子集 · {mode} ==")
-        print(f"执行准确率（严格比对）：{correct}/{total} = {correct / total:.2%}")
-        if steps:
-            print(f"平均步数：{sum(steps) / len(steps):.2f}")
-        print(f"平均 token：{sum(tokens) / len(tokens):.1f}")
+        accs = [sum(1 for r in run if r["correct"]) / len(run) for run in per_run if run]
+        steps_avg = [sum(r.get("steps", 0) for r in run) / len(run) for run in per_run if run]
+        tokens_avg = [sum(r.get("tokens", 0) for r in run) / len(run) for run in per_run if run]
+        print(f"\n== BIRD 子集 · {mode} · {runs} 次运行 ==")
+        if runs > 1:
+            print(
+                f"执行准确率：均值={sum(accs) / len(accs):.2%} 最低={min(accs):.2%} "
+                f"最高={max(accs):.2%}"
+            )
+            print(f"每次准确率：{', '.join(f'{a:.2%}' for a in accs)}")
+        else:
+            total = len(flat)
+            correct = sum(1 for r in flat if r["correct"])
+            print(f"执行准确率（严格比对）：{correct}/{total} = {correct / total:.2%}")
+        if any("steps" in r for r in flat):
+            print(f"平均步数：{sum(steps_avg) / len(steps_avg):.2f}")
+        print(f"平均 token/题：{sum(tokens_avg) / len(tokens_avg):.1f}")
         for diff in ("simple", "moderate", "challenging"):
-            part = [r for r in rows if difficulty.get(r["id"]) == diff]
-            if part:
-                ok = sum(1 for r in part if r["correct"])
-                print(f"  {diff}: {ok}/{len(part)} = {ok / len(part):.2%}")
+            part_by_run = [[r for r in run if difficulty.get(r["id"]) == diff] for run in per_run]
+            part_accs = [sum(1 for r in p if r["correct"]) / len(p) for p in part_by_run if p]
+            if part_accs:
+                ok = sum(1 for p in part_by_run for r in p if r["correct"])
+                n = sum(len(p) for p in part_by_run)
+                print(
+                    f"  {diff}: {ok}/{n}（每次均值 {sum(part_accs) / len(part_accs):.2%}）"
+                )
         out = ROOT / "eval" / f"_bird_results_{mode}.jsonl"
         out.write_text(
-            "\n".join(json.dumps(r, ensure_ascii=False) for r in rows) + "\n", encoding="utf-8"
+            "\n".join(json.dumps(r, ensure_ascii=False) for r in flat) + "\n", encoding="utf-8"
         )
         print(f"明细写入 {out}")
     return 0
