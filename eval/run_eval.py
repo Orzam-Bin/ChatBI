@@ -376,8 +376,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--runs", type=int, default=1, help="重复运行次数，多跑时输出均值/最低/最高")
     parser.add_argument(
         "--schema-in-prompt",
-        action="store_true",
-        help="成本实验：把紧凑 schema 摘要放进 system prompt，去掉 list_tables / describe_table",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="把紧凑 schema 摘要放进 system prompt 并去掉 list_tables/describe_table（默认开启）；"
+        "--no-schema-in-prompt 恢复用工具查表",
     )
     args = parser.parse_args(argv)
 

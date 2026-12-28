@@ -31,7 +31,7 @@ class Agent:
         trace_dir: Path | str | None = None,
         max_history_turns: int = HISTORY_MAX_TURNS,
         max_history_answer_chars: int = HISTORY_MAX_ANSWER_CHARS,
-        include_schema: bool = False,
+        include_schema: bool = True,
     ):
         self.llm = llm
         self.max_steps = max_steps

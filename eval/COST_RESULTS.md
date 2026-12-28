@@ -1,5 +1,9 @@
 # 成本优化实验：schema 进 system prompt（2026-12-28）
 
+> 结果已被采纳：2026-12-28 起 `Agent(include_schema=True)` 为默认。
+> 复现本实验（默认）：`python eval/run_eval.py --mode agent --runs 3`
+> 原版对照（工具查表）：`python eval/run_eval.py --mode agent --no-schema-in-prompt --runs 3`
+
 命令：
 
 ```bash
