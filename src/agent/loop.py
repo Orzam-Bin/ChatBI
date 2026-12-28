@@ -51,6 +51,8 @@ class Agent:
         memory_path: Path | str | None = None,
         memory_top_k: int = MEMORY_TOP_K,
         memory_write: bool = True,
+        extra_context: str | None = None,
+        system_prompt_override: str | None = None,
     ):
         self.llm = llm
         self.max_steps = max_steps
@@ -66,8 +68,11 @@ class Agent:
         self.memory = MemoryStore(memory_path) if use_memory else None
         self.memory_top_k = memory_top_k
         self.memory_write = memory_write
+        self.extra_context = extra_context
         schema_text = schema_summary() if include_schema else None
         self.system_prompt = build_system_prompt(schema_text, include_rules=rules_enabled)
+        if system_prompt_override:
+            self.system_prompt = system_prompt_override
         schemas = list(TOOL_SCHEMAS)
         if include_schema:
             schemas = [
@@ -126,9 +131,15 @@ class Agent:
                 ],
             )
         system_content = self.system_prompt
+        if self.extra_context and self.extra_context.strip():
+            system_content = (
+                system_content.rstrip()
+                + "\n\n【补充信息（问题附带的外部知识，回答可参考）】\n"
+                + self.extra_context.strip()
+            )
         memory_block = format_memory_block(memory_examples)
         if memory_block:
-            system_content = self.system_prompt.rstrip() + "\n\n" + memory_block
+            system_content = system_content.rstrip() + "\n\n" + memory_block
         messages: list[dict[str, Any]] = [{"role": "system", "content": system_content}]
         messages.extend(self._history_messages(history or []))
         messages.append({"role": "user", "content": question})
