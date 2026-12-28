@@ -101,6 +101,10 @@ def trace_tokens(trace_path: str | None) -> int:
             # 工具内部的辅助模型调用（如规则重排）也计入 token
             total += int(record.get("extra_prompt_tokens", 0) or 0)
             total += int(record.get("extra_completion_tokens", 0) or 0)
+        elif record.get("event") == "compaction":
+            # 历史压缩的摘要调用也计入 token
+            total += int(record.get("prompt_tokens", 0) or 0)
+            total += int(record.get("completion_tokens", 0) or 0)
     return total
 
 

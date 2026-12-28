@@ -62,10 +62,16 @@ def main(argv: list[str] | None = None) -> int:
         default=True,
         help="启用长期记忆：成功问答写入 data/memory.jsonl，新问题检索相似历史 SQL 作参考（默认开启，--no-memory 关闭）",
     )
+    parser.add_argument(
+        "--compact",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="长对话时用摘要压缩较早轮次（默认开启，--no-compact 只用最近 2 轮窗口）",
+    )
     args = parser.parse_args(argv)
 
     try:
-        agent = Agent(DeepSeekLLM(), max_steps=8, use_memory=args.memory)
+        agent = Agent(DeepSeekLLM(), max_steps=8, use_memory=args.memory, compact_history=args.compact)
     except LLMError as exc:
         print(f"初始化失败：{exc}")
         return 1
