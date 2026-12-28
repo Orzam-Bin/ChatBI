@@ -13,6 +13,7 @@ from eval.run_eval import (
     summarize_runs,
 )
 from src.agent.state import AgentResult, Step
+from src.guards.sql_guard import execute_sql
 from src.llm import FakeLLM
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -135,6 +136,22 @@ class BaselineTest(unittest.TestCase):
         self.assertEqual(metrics["data_correct"], 1)
         self.assertEqual(metrics["execution_accuracy"], 1.0)
         self.assertEqual(metrics["sql_success_rate"], 1.0)
+
+
+class HoldoutQuestionsTest(unittest.TestCase):
+    def test_holdout_disjoint_from_dev(self):
+        holdout = json.loads((ROOT / "eval" / "questions_holdout.json").read_text(encoding="utf-8"))
+        dev = json.loads((ROOT / "data" / "questions.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(holdout), 10)
+        self.assertFalse({q["id"] for q in holdout} & {q["id"] for q in dev})
+        self.assertFalse({q["question"] for q in holdout} & {q["question"] for q in dev})
+
+    def test_holdout_gold_sql_runs(self):
+        holdout = json.loads((ROOT / "eval" / "questions_holdout.json").read_text(encoding="utf-8"))
+        for q in holdout:
+            res = execute_sql(q["gold_sql"])
+            self.assertTrue(res["ok"], f"{q['id']}: {res.get('error')}")
+            self.assertTrue(res["rows"], f"{q['id']} 结果为空")
 
 
 class SummarizeRunsTest(unittest.TestCase):

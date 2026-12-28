@@ -1,0 +1,72 @@
+[
+  {
+    "id": "H01",
+    "question": "2026年10月各品类的完成订单数",
+    "type": "aggregation",
+    "refusal": false,
+    "gold_sql": "SELECT p.category, COUNT(DISTINCT o.order_id) AS completed_orders FROM orders o JOIN order_items oi ON o.order_id = oi.order_id JOIN products p ON oi.product_id = p.product_id WHERE o.status = 'completed' AND o.order_date BETWEEN '2026-10-01' AND '2026-10-31' GROUP BY p.category ORDER BY completed_orders DESC, p.category ASC"
+  },
+  {
+    "id": "H02",
+    "question": "2026年第三季度净销售额相比第二季度增长了多少百分比？",
+    "type": "time_compare",
+    "refusal": false,
+    "gold_sql": "WITH q AS (SELECT CASE WHEN substr(o.order_date, 6, 2) BETWEEN '04' AND '06' THEN 'Q2' WHEN substr(o.order_date, 6, 2) BETWEEN '07' AND '09' THEN 'Q3' END AS quarter, SUM(oi.quantity * oi.unit_price * (1 - oi.discount)) AS net_sales FROM orders o JOIN order_items oi ON o.order_id = oi.order_id WHERE o.status = 'completed' AND o.order_date BETWEEN '2026-04-01' AND '2026-09-30' GROUP BY quarter) SELECT ROUND(((SELECT net_sales FROM q WHERE quarter = 'Q3') / (SELECT net_sales FROM q WHERE quarter = 'Q2') - 1) * 100, 2) AS growth_pct"
+  },
+  {
+    "id": "H03",
+    "question": "2026年10月净销售额最高的区域及其占当月总净销售额的占比",
+    "type": "ratio",
+    "refusal": false,
+    "gold_sql": "WITH region_sales AS (SELECT r.region_name, SUM(oi.quantity * oi.unit_price * (1 - oi.discount)) AS net_sales FROM orders o JOIN customers c ON o.customer_id = c.customer_id JOIN regions r ON c.region_id = r.region_id JOIN order_items oi ON o.order_id = oi.order_id WHERE o.status = 'completed' AND o.order_date BETWEEN '2026-10-01' AND '2026-10-31' GROUP BY r.region_name) SELECT region_name, ROUND(net_sales, 2) AS net_sales, ROUND(net_sales * 1.0 / (SELECT SUM(net_sales) FROM region_sales), 4) AS share FROM region_sales ORDER BY net_sales DESC, region_name ASC LIMIT 1"
+  },
+  {
+    "id": "H04",
+    "question": "2025年第四季度毛利率最高的品类是哪个？",
+    "type": "definition",
+    "refusal": false,
+    "gold_sql": "SELECT p.category, ROUND((SUM(oi.quantity * oi.unit_price * (1 - oi.discount)) - SUM(oi.quantity * p.cost)) * 1.0 / SUM(oi.quantity * oi.unit_price * (1 - oi.discount)), 4) AS gross_margin FROM orders o JOIN order_items oi ON o.order_id = oi.order_id JOIN products p ON oi.product_id = p.product_id WHERE o.status = 'completed' AND o.order_date BETWEEN '2025-10-01' AND '2025-12-31' GROUP BY p.category ORDER BY gross_margin DESC, p.category ASC LIMIT 1"
+  },
+  {
+    "id": "H05",
+    "question": "2025年各月的退款订单数",
+    "type": "time_series",
+    "refusal": false,
+    "gold_sql": "SELECT substr(o.order_date, 1, 7) AS month, COUNT(DISTINCT o.order_id) AS refunded_orders FROM orders o WHERE o.status = 'refunded' AND o.order_date BETWEEN '2025-01-01' AND '2025-12-31' GROUP BY substr(o.order_date, 1, 7) ORDER BY month ASC"
+  },
+  {
+    "id": "H06",
+    "question": "2026年11月各品类的净销售额",
+    "type": "aggregation",
+    "refusal": false,
+    "gold_sql": "SELECT p.category, ROUND(SUM(oi.quantity * oi.unit_price * (1 - oi.discount)), 2) AS net_sales FROM orders o JOIN order_items oi ON o.order_id = oi.order_id JOIN products p ON oi.product_id = p.product_id WHERE o.status = 'completed' AND o.order_date BETWEEN '2026-11-01' AND '2026-11-30' GROUP BY p.category ORDER BY net_sales DESC, p.category ASC"
+  },
+  {
+    "id": "H07",
+    "question": "2025年11月平均每个完成订单的金额是多少？",
+    "type": "ratio",
+    "refusal": false,
+    "gold_sql": "SELECT ROUND(SUM(oi.quantity * oi.unit_price * (1 - oi.discount)) * 1.0 / COUNT(DISTINCT o.order_id), 2) AS avg_order_value FROM orders o JOIN order_items oi ON o.order_id = oi.order_id WHERE o.status = 'completed' AND o.order_date BETWEEN '2025-11-01' AND '2025-11-30'"
+  },
+  {
+    "id": "H08",
+    "question": "2026年10月客单价最低的区域是哪个？",
+    "type": "ranking",
+    "refusal": false,
+    "gold_sql": "SELECT r.region_name, ROUND(SUM(oi.quantity * oi.unit_price * (1 - oi.discount)) * 1.0 / COUNT(DISTINCT o.customer_id), 2) AS avg_customer_value FROM orders o JOIN customers c ON o.customer_id = c.customer_id JOIN regions r ON c.region_id = r.region_id JOIN order_items oi ON o.order_id = oi.order_id WHERE o.status = 'completed' AND o.order_date BETWEEN '2026-10-01' AND '2026-10-31' GROUP BY r.region_name ORDER BY avg_customer_value ASC, r.region_name ASC LIMIT 1"
+  },
+  {
+    "id": "H09",
+    "question": "2026年1-9月销量最高的3个商品",
+    "type": "ranking",
+    "refusal": false,
+    "gold_sql": "SELECT p.product_name, SUM(oi.quantity) AS total_qty FROM orders o JOIN order_items oi ON o.order_id = oi.order_id JOIN products p ON oi.product_id = p.product_id WHERE o.status = 'completed' AND o.order_date BETWEEN '2026-01-01' AND '2026-09-30' GROUP BY p.product_id, p.product_name ORDER BY total_qty DESC, p.product_name ASC LIMIT 3"
+  },
+  {
+    "id": "H10",
+    "question": "2026年各月GMV",
+    "type": "time_series",
+    "refusal": false,
+    "gold_sql": "SELECT substr(o.order_date, 1, 7) AS month, ROUND(SUM(oi.quantity * oi.unit_price * (1 - oi.discount)), 2) AS gmv FROM orders o JOIN order_items oi ON o.order_id = oi.order_id WHERE o.status IN ('completed', 'refunded') AND o.order_date BETWEEN '2026-01-01' AND '2026-11-30' GROUP BY substr(o.order_date, 1, 7) ORDER BY month ASC"
+  }
+]
