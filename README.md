@@ -33,13 +33,15 @@ python eval/run_eval.py --mode both --verbose         # 全量评测（Agent + B
 python eval/run_eval.py --mode both --runs 3          # 连跑 3 次，输出均值/最低/最高与波动题
 python eval/run_eval.py --mode agent --ids Q26,Q29,Q30 --verbose   # 只重跑指定题
 python eval/run_multi_eval.py --mode both --verbose   # 多轮追问评测（带历史 vs 不带历史）
+python eval/run_retrieval_eval.py --verbose       # 规则检索评测（hit@k / full@k / MRR）
 ```
 
 ## 评测
 
 - 单轮 `eval/RESULTS.md`（3 次运行）：Agent 执行准确率 3 次均 30/30 = 100%，单轮 Baseline 3 次均 23/30 = 76.67%，越界拒答 5/5；平均步数 6.38，平均 token 7408.8
 - 多轮 `eval/MULTI_RESULTS.md`：带历史 5/5 = 100%，不带历史 3/5 = 60%（5 题、单次运行）
-- 98 个单元测试通过；小样本（30 / 5 题），详见各结果文档
+- 检索 `eval/RETRIEVAL_RESULTS.md`：30 题标注期望规则，BM25 hit@5 = 96.67%、full@5 = 86.67%、MRR 0.8222；top_k 维持 5
+- 105 个单元测试通过；小样本（30 / 5 题），详见各结果文档
 
 ## 边界
 
@@ -60,6 +62,7 @@ python eval/run_multi_eval.py --mode both --verbose   # 多轮追问评测（带
 - [x] D10 badcase 修复：占比/季度格式、增长率由 SQL 计算、回答校验补比率检查（88 个单测通过，tag v0.8.0）
 - [x] D11a 多轮追问：history 带入最近 2 轮问答、重复 SQL 先提示后熔断、追问句意图护栏放行、5 道追问评测（95 个单测通过，tag v0.9.0）
 - [x] D11b-1 多次运行：`--runs N` 输出均值/最低/最高与波动题；Agent 3 次均 30/30，Baseline 3 次均 23/30（98 个单测通过，tag v0.10.0）
+- [x] D11b-2 检索评测：30 题标注期望规则，hit@5 = 96.67%、full@5 = 86.67%，top_k 维持 5、暂不上 embedding（105 个单测通过，tag v0.11.0）
 - [ ] D11b 多次运行 + README/录屏 + 最小界面（可选）
 
 ## Git 规范

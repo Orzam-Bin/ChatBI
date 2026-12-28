@@ -43,7 +43,8 @@ def load_rules(path: Path | str = RULES_PATH) -> list[Chunk]:
     def flush() -> None:
         nonlocal title, body
         if title is not None:
-            chunks.append(Chunk(f"R{len(chunks):02d}", title, "\n".join(body).strip()))
+            # 规则从 R01 起编号，开头总则最后插入为 R00，避免重号
+            chunks.append(Chunk(f"R{len(chunks) + 1:02d}", title, "\n".join(body).strip()))
         title = None
         body = []
 
