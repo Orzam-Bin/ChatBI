@@ -97,6 +97,10 @@ def trace_tokens(trace_path: str | None) -> int:
         if record.get("event") == "llm_call":
             total += int(record.get("prompt_tokens", 0) or 0)
             total += int(record.get("completion_tokens", 0) or 0)
+        elif record.get("event") == "tool_call":
+            # 工具内部的辅助模型调用（如规则重排）也计入 token
+            total += int(record.get("extra_prompt_tokens", 0) or 0)
+            total += int(record.get("extra_completion_tokens", 0) or 0)
     return total
 
 
@@ -387,6 +391,11 @@ def main(argv: list[str] | None = None) -> int:
         default="none",
         help="消融实验：no-verifier 跳过回答校验；no-repair 关闭修复循环；no-rules 去掉 search_rules",
     )
+    parser.add_argument(
+        "--rule-rerank",
+        action="store_true",
+        help="search_rules 候选再用 LLM 精排（检索评测 hit@1/MRR 更高，但每次检索多一次模型调用）",
+    )
     args = parser.parse_args(argv)
 
     questions = json.loads(Path(args.questions).read_text(encoding="utf-8"))
@@ -409,6 +418,9 @@ def main(argv: list[str] | None = None) -> int:
         elif args.ablation == "no-rules":
             agent_kwargs["rules_enabled"] = False
             agent_name += " · 消融：去掉 search_rules"
+        if args.rule_rerank:
+            agent_kwargs["rule_rerank"] = True
+            agent_name += " · 规则重排"
         all_metrics = []
         for i in range(runs):
             if runs > 1:

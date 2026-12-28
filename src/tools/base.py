@@ -10,3 +10,4 @@ class ToolResult:
     content: dict[str, Any] = field(default_factory=dict)
     summary: str = ""
     error: str | None = None
+    meta: dict[str, Any] = field(default_factory=dict)
