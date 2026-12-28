@@ -99,6 +99,14 @@ def main() -> int:
     else:
         print("[OK] 检索标注 30 题")
     _check_json_list(ROOT / "eval" / "bird_subset.json", None, "BIRD 子集", key="questions")
+    compaction = json.loads(
+        (ROOT / "eval" / "questions_compaction.json").read_text(encoding="utf-8")
+    )
+    if len(compaction) != 5 or any(len(c.get("turns", [])) != 6 for c in compaction):
+        FAILURES.append("上下文压缩对话集结构不符")
+        print("[FAIL] 上下文压缩对话集结构")
+    else:
+        print("[OK] 上下文压缩对话集 5 段 × 6 轮")
 
     _retrieval_regression()
 
