@@ -116,6 +116,8 @@ class Agent:
                 tool_call_count=len(tool_calls),
                 prompt_tokens=response.prompt_tokens,
                 completion_tokens=response.completion_tokens,
+                prompt_cache_hit_tokens=getattr(response, "prompt_cache_hit_tokens", 0),
+                prompt_cache_miss_tokens=getattr(response, "prompt_cache_miss_tokens", 0),
                 elapsed_ms=call_ms,
             )
 
