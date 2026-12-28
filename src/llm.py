@@ -63,7 +63,7 @@ class DeepSeekLLM:
     def __init__(
         self,
         api_key: str | None = None,
-        model: str = "deepseek-chat",
+        model: str | None = None,
         base_url: str = "https://api.deepseek.com",
         timeout: int = 60,
         max_attempts: int = 3,
@@ -74,7 +74,8 @@ class DeepSeekLLM:
         self.api_key = api_key or os.environ.get("DEEPSEEK_API_KEY", "")
         if not self.api_key:
             raise LLMError("缺少 DEEPSEEK_API_KEY，请在项目根目录 .env 中配置")
-        self.model = model
+        # 模型可用环境变量 CHATBI_MODEL 全局切换（如 deepseek-flash / deepseek-v4-pro）
+        self.model = model or os.environ.get("CHATBI_MODEL") or "deepseek-chat"
         self.url = base_url.rstrip("/") + "/chat/completions"
         self.timeout = timeout
         self.max_attempts = max(1, max_attempts)

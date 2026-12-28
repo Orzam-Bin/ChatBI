@@ -64,6 +64,24 @@ def _http_error(code: int) -> urllib.error.HTTPError:
     )
 
 
+class ModelEnvTest(unittest.TestCase):
+    def test_env_model_override(self):
+        with patch.dict(os.environ, {"CHATBI_MODEL": "deepseek-flash"}):
+            llm = DeepSeekLLM(api_key="k")
+            self.assertEqual(llm.model, "deepseek-flash")
+
+    def test_explicit_model_wins(self):
+        with patch.dict(os.environ, {"CHATBI_MODEL": "deepseek-flash"}):
+            llm = DeepSeekLLM(api_key="k", model="deepseek-v4-pro")
+            self.assertEqual(llm.model, "deepseek-v4-pro")
+
+    def test_default_model_chat(self):
+        env = {k: v for k, v in os.environ.items() if k != "CHATBI_MODEL"}
+        with patch.dict(os.environ, env, clear=True):
+            llm = DeepSeekLLM(api_key="k")
+            self.assertEqual(llm.model, "deepseek-chat")
+
+
 class DeepSeekRetryTest(unittest.TestCase):
     def _llm(self, delays: list[float], **kwargs) -> DeepSeekLLM:
         return DeepSeekLLM(api_key="test-key", sleep=delays.append, **kwargs)
