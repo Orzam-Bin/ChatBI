@@ -18,3 +18,32 @@ SYSTEM_PROMPT = """你是 ChatBI 数据分析助手，用中文回答业务数�
 
 当前业务基准日期：2026-12-01。
 """
+
+_TOOL_LINE = (
+    "你可以使用这些工具：\n"
+    "- list_tables / describe_table：了解数据库表结构\n"
+    "- search_rules：检索业务口径与规则\n"
+    "- run_sql：执行只读 SELECT 查询"
+)
+_TOOL_LINE_NO_SCHEMA = (
+    "你可以使用这些工具：\n"
+    "- search_rules：检索业务口径与规则\n"
+    "- run_sql：执行只读 SELECT 查询"
+)
+_SCHEMA_RULE = "2. 写 SQL 前先确认表结构，必要时用 list_tables / describe_table。"
+_SCHEMA_RULE_NO_SCHEMA = "2. 表结构已在下方完整给出，直接写 SQL，不需要再调用表结构工具。"
+
+
+def build_system_prompt(schema_text: str | None = None) -> str:
+    """把紧凑 schema 摘要放进 system prompt 的变体；不传则返回默认 SYSTEM_PROMPT。"""
+    if not schema_text:
+        return SYSTEM_PROMPT
+    prompt = SYSTEM_PROMPT.replace(_TOOL_LINE, _TOOL_LINE_NO_SCHEMA).replace(
+        _SCHEMA_RULE, _SCHEMA_RULE_NO_SCHEMA
+    )
+    return (
+        prompt.rstrip()
+        + "\n\n数据库表结构（列名 类型，PK=主键，→=外键目标）：\n"
+        + schema_text.strip()
+        + "\n"
+    )

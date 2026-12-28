@@ -39,3 +39,30 @@ def describe_table(table: str, db_path: Path | str = DB_PATH) -> ToolResult:
         return ToolResult(True, {"table": table, "columns": columns}, f"{table} 有 {len(columns)} 列")
     finally:
         conn.close()
+
+
+def schema_summary(db_path: Path | str = DB_PATH) -> str:
+    """紧凑的 schema 摘要：一行一张表，列名 + 类型，PK=主键，→=外键目标。"""
+    conn = connect_readonly(db_path)
+    try:
+        lines = []
+        for table in ALLOWED_TABLES:
+            cols = conn.execute(f"PRAGMA table_info({table})").fetchall()
+            fks = {
+                row[3]: row[2]
+                for row in conn.execute(f"PRAGMA foreign_key_list({table})").fetchall()
+            }
+            parts = []
+            for c in cols:
+                name = c[1]
+                ctype = (c[2] or "").split("(")[0].strip()
+                part = f"{name} {ctype}".strip()
+                if c[5]:
+                    part += " PK"
+                if name in fks:
+                    part += f"->{fks[name]}"
+                parts.append(part)
+            lines.append(f"{table}(" + ", ".join(parts) + ")")
+        return "\n".join(lines)
+    finally:
+        conn.close()

@@ -374,6 +374,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--questions", default=str(QUESTIONS_PATH))
     parser.add_argument("--ids", default=None, help="只跑指定题号，逗号分隔，如 Q26,Q29,Q30")
     parser.add_argument("--runs", type=int, default=1, help="重复运行次数，多跑时输出均值/最低/最高")
+    parser.add_argument(
+        "--schema-in-prompt",
+        action="store_true",
+        help="成本实验：把紧凑 schema 摘要放进 system prompt，去掉 list_tables / describe_table",
+    )
     args = parser.parse_args(argv)
 
     questions = json.loads(Path(args.questions).read_text(encoding="utf-8"))
@@ -383,16 +388,19 @@ def main(argv: list[str] | None = None) -> int:
     runs = max(1, args.runs)
     llm = DeepSeekLLM()
     if args.mode in {"agent", "both"}:
+        agent_name = "Agent（RAG + 护栏 + 修复循环）"
+        if args.schema_in_prompt:
+            agent_name += " · schema 进 system prompt"
         all_metrics = []
         for i in range(runs):
             if runs > 1:
                 print(f"\n--- Agent 第 {i + 1}/{runs} 次 ---")
-            agent = Agent(llm, max_steps=8)
+            agent = Agent(llm, max_steps=8, include_schema=args.schema_in_prompt)
             metrics = evaluate_agent(agent, questions, limit=args.limit, verbose=args.verbose)
-            print_summary("Agent（RAG + 护栏 + 修复循环）", metrics)
+            print_summary(agent_name, metrics)
             all_metrics.append(metrics)
         if runs > 1:
-            print_runs_summary("Agent（RAG + 护栏 + 修复循环）", summarize_runs(all_metrics))
+            print_runs_summary(agent_name, summarize_runs(all_metrics))
     if args.mode in {"baseline", "both"}:
         all_metrics = []
         for i in range(runs):
