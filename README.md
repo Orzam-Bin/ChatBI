@@ -30,15 +30,16 @@ python -m unittest discover -s tests -t .    # 跑单元测试
 python -m src.cli                            # 交互模式
 python -m src.cli -q "2026年10月总净销售额是多少？"   # 只问一个问题
 python eval/run_eval.py --mode both --verbose         # 全量评测（Agent + Baseline）
+python eval/run_eval.py --mode both --runs 3          # 连跑 3 次，输出均值/最低/最高与波动题
 python eval/run_eval.py --mode agent --ids Q26,Q29,Q30 --verbose   # 只重跑指定题
 python eval/run_multi_eval.py --mode both --verbose   # 多轮追问评测（带历史 vs 不带历史）
 ```
 
 ## 评测
 
-- 单轮 `eval/RESULTS.md`：Agent 执行准确率 30/30 = 100%，单轮 Baseline 23/30 = 76.67%，越界拒答 5/5
-- 多轮 `eval/MULTI_RESULTS.md`：带历史 5/5 = 100%，不带历史 3/5 = 60%
-- 95 个单元测试通过；以上均为单次运行、小样本（30 / 5 题），详见各结果文档
+- 单轮 `eval/RESULTS.md`（3 次运行）：Agent 执行准确率 3 次均 30/30 = 100%，单轮 Baseline 3 次均 23/30 = 76.67%，越界拒答 5/5；平均步数 6.38，平均 token 7408.8
+- 多轮 `eval/MULTI_RESULTS.md`：带历史 5/5 = 100%，不带历史 3/5 = 60%（5 题、单次运行）
+- 98 个单元测试通过；小样本（30 / 5 题），详见各结果文档
 
 ## 边界
 
@@ -58,6 +59,7 @@ python eval/run_multi_eval.py --mode both --verbose   # 多轮追问评测（带
 - [x] D8-9 评测脚本 + 基线与实验对比 + badcase（85 个单测通过，tag v0.7.0）
 - [x] D10 badcase 修复：占比/季度格式、增长率由 SQL 计算、回答校验补比率检查（88 个单测通过，tag v0.8.0）
 - [x] D11a 多轮追问：history 带入最近 2 轮问答、重复 SQL 先提示后熔断、追问句意图护栏放行、5 道追问评测（95 个单测通过，tag v0.9.0）
+- [x] D11b-1 多次运行：`--runs N` 输出均值/最低/最高与波动题；Agent 3 次均 30/30，Baseline 3 次均 23/30（98 个单测通过，tag v0.10.0）
 - [ ] D11b 多次运行 + README/录屏 + 最小界面（可选）
 
 ## Git 规范

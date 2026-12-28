@@ -7,8 +7,10 @@ from eval.run_eval import (
     evaluate_baseline,
     extract_agent_rows,
     extract_sql_from_text,
+    format_instability,
     normalize_rows,
     results_match,
+    summarize_runs,
 )
 from src.agent.state import AgentResult, Step
 from src.llm import FakeLLM
@@ -133,6 +135,53 @@ class BaselineTest(unittest.TestCase):
         self.assertEqual(metrics["data_correct"], 1)
         self.assertEqual(metrics["execution_accuracy"], 1.0)
         self.assertEqual(metrics["sql_success_rate"], 1.0)
+
+
+class SummarizeRunsTest(unittest.TestCase):
+    def _run(self, accuracy, case_flags):
+        return {
+            "execution_accuracy": accuracy,
+            "sql_success_rate": 1.0,
+            "refusal_accuracy": 1.0,
+            "avg_steps": 6.0 + accuracy,
+            "avg_tokens": 100.0 * accuracy,
+            "cases": [
+                {"id": case_id, "type": "data", "correct": ok}
+                for case_id, ok in case_flags.items()
+            ],
+        }
+
+    def test_mean_min_max(self):
+        runs = [
+            self._run(1.0, {"Q01": True, "Q02": True}),
+            self._run(0.5, {"Q01": True, "Q02": False}),
+        ]
+        summary = summarize_runs(runs)
+        self.assertEqual(summary["runs"], 2)
+        acc = summary["metrics"]["execution_accuracy"]
+        self.assertEqual(acc["mean"], 0.75)
+        self.assertEqual(acc["min"], 0.5)
+        self.assertEqual(acc["max"], 1.0)
+        steps = summary["metrics"]["avg_steps"]
+        self.assertEqual(steps["min"], 6.5)
+        self.assertEqual(steps["max"], 7.0)
+        self.assertEqual(summary["metrics"]["refusal_accuracy"]["mean"], 1.0)
+
+    def test_per_case_pass_counts(self):
+        runs = [
+            self._run(1.0, {"Q01": True, "Q02": True, "Q03": False}),
+            self._run(0.5, {"Q01": True, "Q02": False, "Q03": False}),
+        ]
+        summary = summarize_runs(runs)
+        by_id = {c["id"]: c for c in summary["cases"]}
+        self.assertEqual((by_id["Q01"]["passes"], by_id["Q01"]["runs"]), (2, 2))
+        self.assertEqual((by_id["Q02"]["passes"], by_id["Q02"]["runs"]), (1, 2))
+        self.assertEqual((by_id["Q03"]["passes"], by_id["Q03"]["runs"]), (0, 2))
+        self.assertEqual(format_instability(summary), ["Q02(1/2)", "Q03(0/2)"])
+
+    def test_no_instability_when_all_pass(self):
+        summary = summarize_runs([self._run(1.0, {"Q01": True}), self._run(1.0, {"Q01": True})])
+        self.assertEqual(format_instability(summary), [])
 
 
 if __name__ == "__main__":

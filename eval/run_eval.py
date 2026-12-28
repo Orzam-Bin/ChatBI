@@ -285,6 +285,69 @@ def evaluate_baseline(
     }
 
 
+def summarize_runs(runs: list[dict[str, Any]]) -> dict[str, Any]:
+    """聚合多次运行的指标：均值/最低/最高，以及每道题的通过次数。"""
+    keys = ("execution_accuracy", "sql_success_rate", "refusal_accuracy", "avg_steps", "avg_tokens")
+    metrics: dict[str, dict[str, float]] = {}
+    for key in keys:
+        values = [float(m.get(key, 0) or 0) for m in runs]
+        metrics[key] = {
+            "mean": round(sum(values) / len(values), 4),
+            "min": min(values),
+            "max": max(values),
+        }
+    per_case: dict[str, dict[str, Any]] = {}
+    for m in runs:
+        for c in m.get("cases", []):
+            item = per_case.setdefault(
+                c["id"], {"id": c["id"], "type": c["type"], "passes": 0, "runs": 0}
+            )
+            item["runs"] += 1
+            item["passes"] += 1 if c["correct"] else 0
+    return {"runs": len(runs), "metrics": metrics, "cases": list(per_case.values())}
+
+
+def format_instability(summary: dict[str, Any]) -> list[str]:
+    """返回未全过的题：波动题（N/M）与全挂题（0/M）。"""
+    lines = []
+    for c in summary.get("cases", []):
+        if c["passes"] < c["runs"]:
+            if c["passes"] == 0:
+                lines.append(f"{c['id']}(0/{c['runs']})")
+            else:
+                lines.append(f"{c['id']}({c['passes']}/{c['runs']})")
+    return lines
+
+
+def print_runs_summary(name: str, summary: dict[str, Any]) -> None:
+    m = summary["metrics"]
+    print(f"\n== {name} · {summary['runs']} 次运行 ==")
+    print(
+        f"执行准确率: 均值={m['execution_accuracy']['mean']:.2%}  "
+        f"最低={m['execution_accuracy']['min']:.2%}  最高={m['execution_accuracy']['max']:.2%}"
+    )
+    print(
+        f"SQL 有效率: 均值={m['sql_success_rate']['mean']:.2%}  "
+        f"最低={m['sql_success_rate']['min']:.2%}  最高={m['sql_success_rate']['max']:.2%}"
+    )
+    if m.get("refusal_accuracy", {}).get("max"):
+        print(
+            f"越界拒答率: 均值={m['refusal_accuracy']['mean']:.2%}  "
+            f"最低={m['refusal_accuracy']['min']:.2%}  最高={m['refusal_accuracy']['max']:.2%}"
+        )
+    print(
+        f"平均步数: 均值={m['avg_steps']['mean']:.2f}  "
+        f"最低={m['avg_steps']['min']:.2f}  最高={m['avg_steps']['max']:.2f}"
+    )
+    print(
+        f"平均 token: 均值={m['avg_tokens']['mean']:.1f}  "
+        f"最低={m['avg_tokens']['min']:.1f}  最高={m['avg_tokens']['max']:.1f}"
+    )
+    unstable = format_instability(summary)
+    if unstable:
+        print("未全过: " + ", ".join(unstable))
+
+
 def print_summary(name: str, metrics: dict[str, Any]) -> None:
     print(f"\n== {name} ==")
     print(
@@ -310,20 +373,36 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--verbose", action="store_true")
     parser.add_argument("--questions", default=str(QUESTIONS_PATH))
     parser.add_argument("--ids", default=None, help="只跑指定题号，逗号分隔，如 Q26,Q29,Q30")
+    parser.add_argument("--runs", type=int, default=1, help="重复运行次数，多跑时输出均值/最低/最高")
     args = parser.parse_args(argv)
 
     questions = json.loads(Path(args.questions).read_text(encoding="utf-8"))
     if args.ids:
         wanted = {item.strip().upper() for item in args.ids.split(",") if item.strip()}
         questions = [q for q in questions if q["id"].upper() in wanted]
+    runs = max(1, args.runs)
     llm = DeepSeekLLM()
     if args.mode in {"agent", "both"}:
-        agent = Agent(llm, max_steps=8)
-        metrics = evaluate_agent(agent, questions, limit=args.limit, verbose=args.verbose)
-        print_summary("Agent（RAG + 护栏 + 修复循环）", metrics)
+        all_metrics = []
+        for i in range(runs):
+            if runs > 1:
+                print(f"\n--- Agent 第 {i + 1}/{runs} 次 ---")
+            agent = Agent(llm, max_steps=8)
+            metrics = evaluate_agent(agent, questions, limit=args.limit, verbose=args.verbose)
+            print_summary("Agent（RAG + 护栏 + 修复循环）", metrics)
+            all_metrics.append(metrics)
+        if runs > 1:
+            print_runs_summary("Agent（RAG + 护栏 + 修复循环）", summarize_runs(all_metrics))
     if args.mode in {"baseline", "both"}:
-        metrics = evaluate_baseline(llm, questions, limit=args.limit, verbose=args.verbose)
-        print_summary("Baseline（单轮：schema + 规则检索 → SQL）", metrics)
+        all_metrics = []
+        for i in range(runs):
+            if runs > 1:
+                print(f"\n--- Baseline 第 {i + 1}/{runs} 次 ---")
+            metrics = evaluate_baseline(llm, questions, limit=args.limit, verbose=args.verbose)
+            print_summary("Baseline（单轮：schema + 规则检索 → SQL）", metrics)
+            all_metrics.append(metrics)
+        if runs > 1:
+            print_runs_summary("Baseline（单轮：schema + 规则检索 → SQL）", summarize_runs(all_metrics))
     return 0
 
 
