@@ -147,6 +147,8 @@ Claude Desktop 等客户端配置示例（不依赖 cwd，用启动脚本）：
 - 单次 SQL 结果最多返回 200 行（`MAX_ROWS`），超出截断；外部基准 BIRD 中有 1 题 gold 为 366 行会因此失配
 - 系统提示词按「中文业务问数」场景编写（占比小数、季度格式等）；在英文 BIRD 150 题子集上默认 prompt 30.67%、换成通用 prompt 52.44%（略高于基线 49.56%）——自造题高不代表泛化
 - BIRD 评测用 dev 11 库 × 150 题分层子集（严格比对为自实现近似），过滤了 gold 失败/空结果/>500 行，不能对标官方 leaderboard
+- 已知评测集问题：Q26 的 gold 多一列 `net_sales`（题面只问品类+占比），新模型按字面回 2 列会被判错（排除 Q26：flash 97.70% / v4-pro 98.85%）；未改 gold（会动历史数字），记为待修
+- `deepseek-chat` 是 DeepSeek 老别名，官方定价页现在只列 `deepseek-flash` / `deepseek-v4-pro`；多模型对比见 `eval/MODEL_RESULTS.md`
 
 ## 里程碑
 
