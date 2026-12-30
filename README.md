@@ -2,6 +2,8 @@
 
 业务数据问答 Agent：用中文问一个 SQLite 业务库，Agent 检索指标口径、生成 SQL、只读执行、校验结果后回答。CLI 交互模式下支持多轮追问（自动带入最近 2 轮问答；输入 `reset` 清空历史）。
 
+初始设计文档见 [DESIGN.md](DESIGN.md)；之后按评测结果做过调整，最终实现与评测数据以本 README 为准。
+
 ## 技术栈
 
 - Python 3.14
@@ -19,6 +21,7 @@ chatbi-agent/
 ├── eval/        # 评测脚本与结果
 ├── scripts/     # 建库、导入、评测辅助
 ├── src/         # Agent、工具、护栏、Trace
+├── DESIGN.md    # 初始设计文档
 └── README.md
 ```
 
